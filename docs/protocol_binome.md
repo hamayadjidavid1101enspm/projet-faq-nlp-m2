@@ -28,9 +28,6 @@ Pour que la comparaison **LDA vs BERTopic** soit valide devant le jury :
 3. **Couverture FAQ (`compute_faq_coverage`)** : mesurée exclusivement sur `split == 'test'` (20% des tickets jamais vus à l'entraînement), pour un minimum de **30 questions FAQ** générées par chaque approche.
 4. **Notation humaine** : réalisée sur la même grille (`pertinence`, `fidélité aux sources`, `clarté`, `complétude` de 1 à 5 + indicateur d'`hallucination` 0/1) sur au moins 30 questions.
 
-## 3. Contrat des fichiers attendus dans `data/outputs/bertopic/` (Lot B)
+## 3. Intégration finale (`notebooks/04_commun_comparaison_faq.ipynb`)
 
-Pour que `notebooks/04_commun_comparaison_faq.ipynb` compare automatiquement le Lot A et le Lot B sans coupler le code, le pipeline de la Personne 2 doit exporter dans `data/outputs/bertopic/` :
-- `bertopic_metrics.json` : clés attendues `n_valid_clusters`, `mean_npmi` (`@10`), `mean_npmi_top5` (`@5`), `silhouette_embedding_cosine`, `outlier_ratio`, et optionnellement `external_metrics` (`ari`, `nmi`, `purity`).
-- `bertopic_representative_questions.csv` : colonnes attendues `faq_id`, `source_method` (`"BERTopic"`), `cluster_id`, `representative_question`, `generated_response` (ou `historical_response`).
-- `bertopic_assignments.csv` : colonnes `ticket_id`, `cluster_id` (sur `split == 'train'`), afin de calculer la Silhouette comparative dans l'espace TF-IDF commun.
+Le notebook `04_commun_comparaison_faq.ipynb` est laissé volontairement en squelette neutre sur `main` : il sera complété **ensemble** après que la Personne 2 aura poussé son Lot B sur `personne2-lot-b` et que les deux branches auront été fusionnées dans `main`.
