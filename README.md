@@ -18,15 +18,13 @@ Pipeline collaboratif en binôme comparant une **approche classique** (Nettoyage
 │   ├── evaluation.py                    # Commun : NPMI, Silhouette, couverture test, grille (`main`)
 │   ├── data_loader.py                   # Lot A : Bitext, Enron (streaming), split 80/20 (`personne1-lot-a`)
 │   ├── preprocessing.py                 # Lot A : nettoyage emails, Regex + NER, audit PII (`personne1-lot-a`)
-│   ├── lda_pipeline.py                  # Lot A : TF-IDF, choix de K, LDA, FAQ, visuels (`personne1-lot-a`)
-│   ├── bertopic_pipeline.py             # Lot B : développé par Personne 2 (`personne2-lot-b`)
-│   └── rag_pipeline.py                  # Lot B : développé par Personne 2 (`personne2-lot-b`)
+│   └── lda_pipeline.py                  # Lot A : TF-IDF, choix de K, LDA, FAQ, visuels (`personne1-lot-a`)
 ├── scripts/
 │   └── run_personne1.py                 # Exécution CLI reproductible du Lot A complet (`personne1-lot-a`)
 ├── notebooks/
 │   ├── 01_personne1_preprocessing_eda.ipynb   # Lot A (`personne1-lot-a`)
 │   ├── 02_personne1_lda_clustering.ipynb      # Lot A (`personne1-lot-a`)
-│   └── 04_commun_comparaison_faq.ipynb        # Commun (`main`)
+│   └── 04_commun_comparaison_faq.ipynb        # Squelette commun (`main`, à compléter ensemble)
 └── tests/
     ├── test_preprocessing.py            # Lot A (`personne1-lot-a`)
     ├── test_lda_pipeline.py             # Lot A (`personne1-lot-a`)
@@ -42,10 +40,10 @@ Pipeline collaboratif en binôme comparant une **approche classique** (Nettoyage
   - Notebooks `01_personne1_preprocessing_eda.ipynb` et `02_personne1_lda_clustering.ipynb`
   - Livrables : validation nettoyage sur Enron + corpus commun anonymisé (`train`/`test`), pipeline TF-IDF + LDA (comparé à BoW), recherche de $K^*$, visualisations (`pyLDAvis`, courbes, heatmap), analyse d'erreurs, >= 32 questions représentatives.
 - **Personne 2 — Approche moderne (Lot B, branche `personne2-lot-b`)** :
-  - Développe ses propres modules (`bertopic_pipeline.py`, `rag_pipeline.py`, notebook Colab GPU T4) en respectant le contrat de sortie défini dans `docs/protocol_binome.md`.
+  - Développe librement ses propres fichiers et notebooks sur la branche `personne2-lot-b` (sans modifier ni réutiliser les noms des fichiers du Lot A ou de `main`), à partir du corpus partagé dans Drive et des fonctions d'évaluation de `src/evaluation.py`.
   - Livrables : clustering `Sentence-Transformers` + `BERTopic`, base documentaire RAG sur les réponses historiques du `train`, génération LLM + refinement par règles, vérification d'ancrage.
 - **Travail commun (branche `main`)** :
-  - `src/config.py`, `src/evaluation.py` + `notebooks/04_commun_comparaison_faq.ipynb`
+  - `src/config.py`, `src/evaluation.py` + `notebooks/04_commun_comparaison_faq.ipynb` (à compléter ensemble après fusion des deux branches)
   - Comparaison LDA vs BERTopic (NPMI, Silhouette, couverture sur le même jeu de test), notation humaine des réponses, rapport comparatif et soutenance de 20 min.
 
 ---
@@ -73,9 +71,9 @@ Dépôt GitHub : `https://github.com/hamayadjidavid1101enspm/projet-faq-nlp-m2`
    - [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hamayadjidavid1101enspm/projet-faq-nlp-m2/blob/personne1-lot-a/notebooks/01_personne1_preprocessing_eda.ipynb) `notebooks/01_personne1_preprocessing_eda.ipynb` *(Nettoyage, anonymisation & v1 corpus)*
    - [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hamayadjidavid1101enspm/projet-faq-nlp-m2/blob/personne1-lot-a/notebooks/02_personne1_lda_clustering.ipynb) `notebooks/02_personne1_lda_clustering.ipynb` *(TF-IDF, choix de K, LDA, NPMI/Silhouette & FAQ)*
 3. **Personne 2 (branche `personne2-lot-b`, Runtime GPU T4)** :
-   - Part de la branche `personne2-lot-b` (issue du socle `main`), lit `corpus_anonymized.parquet` depuis Drive, utilise `src/evaluation.py` et exporte ses résultats dans `data/outputs/bertopic/` selon `docs/protocol_binome.md`.
+   - Part de la branche `personne2-lot-b` (issue du socle `main`), lit `corpus_anonymized.parquet` depuis Drive et utilise `src/evaluation.py` pour évaluer son Lot B dans ses propres fichiers.
 4. **Ensemble (branche `main` après fusion des deux PR)** :
-   - [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hamayadjidavid1101enspm/projet-faq-nlp-m2/blob/main/notebooks/04_commun_comparaison_faq.ipynb) `notebooks/04_commun_comparaison_faq.ipynb` *(Comparaison LDA vs BERTopic & grille d'évaluation humaine)*
+   - [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hamayadjidavid1101enspm/projet-faq-nlp-m2/blob/main/notebooks/04_commun_comparaison_faq.ipynb) `notebooks/04_commun_comparaison_faq.ipynb` *(Squelette commun à compléter ensemble après fusion)*
 
 ---
 
