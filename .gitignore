@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+drive/
+
+# Data & artifacts volumineux (conserver les .gitkeep)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/outputs/*
+!data/outputs/.gitkeep
+*.parquet
+*.pkl
+*.joblib
+
+# Environnement / secrets
+.env
+*.key
+kaggle.json
+
+# OS
+.DS_Store
+Thumbs.db
