@@ -1,5 +1,9 @@
 """Tests unitaires pour le pipeline TF-IDF + LDA et l'extraction de questions FAQ."""
 
+import sys
+import types
+import warnings
+
 import pandas as pd
 
 from src.config import SEED
@@ -101,3 +105,36 @@ def test_lda_transform_new_documents():
     assert dtm.shape[0] == 2
     assert theta.shape == (2, 4)
     assert len(labels) == 2
+
+
+def test_save_pyldavis_html_isolates_warning_filters(tmp_path, monkeypatch):
+    df = _make_synthetic_support_df()
+    pipe = LDAClusterPipeline(n_topics=3, min_df=1, max_iter=10, seed=SEED).fit(
+        df["question_lda"].tolist()
+    )
+
+    fake_pkg = types.ModuleType("pyLDAvis")
+    fake_lda_mod = types.ModuleType("pyLDAvis.lda_model")
+
+    def fake_prepare(*args, **kwargs):
+        # Simule la réactivation globale de DeprecationWarning observée avec pyLDAvis sous Colab
+        warnings.simplefilter("always", DeprecationWarning)
+        return {"ok": True}
+
+    def fake_save_html(panel, path):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("<html>ok</html>")
+
+    fake_lda_mod.prepare = fake_prepare
+    fake_pkg.save_html = fake_save_html
+    fake_pkg.lda_model = fake_lda_mod
+    monkeypatch.setitem(sys.modules, "pyLDAvis", fake_pkg)
+    monkeypatch.setitem(sys.modules, "pyLDAvis.lda_model", fake_lda_mod)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=DeprecationWarning)
+        filters_before = list(warnings.filters)
+        out_html = tmp_path / "pyldavis.html"
+        assert pipe.save_pyldavis_html(out_html) is True
+        assert out_html.read_text(encoding="utf-8") == "<html>ok</html>"
+        assert list(warnings.filters) == filters_before

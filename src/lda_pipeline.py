@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import warnings
 from pathlib import Path
 from typing import Any, Optional
 
@@ -405,34 +406,38 @@ class LDAClusterPipeline:
         if self.lda_model is None or self.doc_term_matrix is None or self.vectorizer is None:
             raise RuntimeError("Le modèle doit d'abord être entraîné via fit().")
 
-        prepare_fn = None
-        save_html_fn = None
-        try:
-            import pyLDAvis
-            import pyLDAvis.lda_model as pyldavis_sk
-
-            prepare_fn = pyldavis_sk.prepare
-            save_html_fn = pyLDAvis.save_html
-        except Exception:
+        # Isole pyLDAvis dans catch_warnings pour éviter qu'il ne réactive les
+        # DeprecationWarning globaux (ex. jupyter_client/session.py sous Colab Python 3.13).
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=DeprecationWarning)
+            prepare_fn = None
+            save_html_fn = None
             try:
                 import pyLDAvis
-                import pyLDAvis.sklearn as pyldavis_sk
+                import pyLDAvis.lda_model as pyldavis_sk
 
                 prepare_fn = pyldavis_sk.prepare
                 save_html_fn = pyLDAvis.save_html
             except Exception:
-                return False
+                try:
+                    import pyLDAvis
+                    import pyLDAvis.sklearn as pyldavis_sk
 
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        panel = prepare_fn(
-            self.lda_model,
-            self.doc_term_matrix,
-            self.vectorizer,
-            mds=mds,
-            sort_topics=False,
-        )
-        save_html_fn(panel, str(output_path))
-        return True
+                    prepare_fn = pyldavis_sk.prepare
+                    save_html_fn = pyLDAvis.save_html
+                except Exception:
+                    return False
+
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            panel = prepare_fn(
+                self.lda_model,
+                self.doc_term_matrix,
+                self.vectorizer,
+                mds=mds,
+                sort_topics=False,
+            )
+            save_html_fn(panel, str(output_path))
+            return True
 
 
 def find_optimal_k(
