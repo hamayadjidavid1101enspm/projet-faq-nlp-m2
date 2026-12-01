@@ -30,4 +30,4 @@ Pour que la comparaison **LDA vs BERTopic** soit valide devant le jury :
 
 ## 3. Intégration finale (`notebooks/04_commun_comparaison_faq.ipynb`)
 
-Le notebook `04_commun_comparaison_faq.ipynb` est laissé volontairement en squelette neutre sur `main` : il sera complété **ensemble** après que la Personne 2 aura poussé son Lot B sur `personne2-lot-b` et que les deux branches auront été fusionnées dans `main`.
+Le notebook `04_commun_comparaison_faq.ipynb` est laissé volontairement en squelette neutre sur `main` : il sera complété **ensemble** après que la Personne 2 aura poussé son Lot B sur `personne-2` et que les deux branches auront été fusionnées dans `main`.
