@@ -1,7 +1,7 @@
 # Dossier Technique & Préparation Soutenance — Prétraitement RGPD & Clustering LDA
 
 > **Projet 1 (Master 2 DSC 5)** : Génération automatique de FAQ à partir de communications historiques  
-> **Branche Git** : `personne1-lot-a` (`SEED = 42`)  
+> **Branche Git** : `personne-1` (`SEED = 42`)  
 > **Sources vérifiées** : sorties exécutées de `notebooks/01_personne1_preprocessing_eda.ipynb` et `notebooks/02_personne1_lda_clustering.ipynb`
 
 ---
