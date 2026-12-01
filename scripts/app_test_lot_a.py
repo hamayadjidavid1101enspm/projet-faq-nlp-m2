@@ -1,4 +1,4 @@
-"""Banc de test interactif local (0 Mo réseau) — Lot A (Personne 1 : RGPD & LDA).
+"""Banc de test interactif local (0 Mo réseau) — Anonymisation RGPD & Clustering LDA.
 
 Permet à l'utilisateur de tester lui-même :
 1. Le nettoyage et l'anonymisation RGPD sur n'importe quel email ou question (anglais ou français).
@@ -231,7 +231,7 @@ def match_user_query_to_faq(
 
 def main() -> None:
     st.set_page_config(
-        page_title="Test Interactif Lot A — RGPD & LDA",
+        page_title="Test Interactif — RGPD & LDA",
         page_icon="🧪",
         layout="wide",
     )
@@ -241,7 +241,7 @@ def main() -> None:
     faq_df = artifacts.get("faq_df", pd.DataFrame())
     topics_df = artifacts.get("topic_summary_df", pd.DataFrame())
 
-    st.title("🧪 Banc de Test Interactif — Lot A (Personne 1 : RGPD & LDA)")
+    st.title("🧪 Banc de Test Interactif — Anonymisation RGPD & LDA")
     st.caption(
         "Exécution 100 % locale hors-ligne (0 Mo réseau) · Basée sur vos modules `src/preprocessing.py` & `src/lda_pipeline.py`."
     )
@@ -259,7 +259,7 @@ def main() -> None:
         [
             "✉️ Tester un email / une question (EN ou FR)",
             "🇫🇷 Tester le pipeline complet en Français ou sur CSV",
-            "📊 Vos résultats réels Lot A (Notebook 02)",
+            "📊 Résultats réels — RGPD & LDA (Notebook 02)",
         ],
         on_change="rerun",
     )

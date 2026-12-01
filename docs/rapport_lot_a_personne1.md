@@ -1,4 +1,4 @@
-# Dossier Technique & Préparation Soutenance — Lot A (Personne 1 : Prétraitement & LDA)
+# Dossier Technique & Préparation Soutenance — Prétraitement RGPD & Clustering LDA
 
 > **Projet 1 (Master 2 DSC 5)** : Génération automatique de FAQ à partir de communications historiques  
 > **Branche Git** : `personne1-lot-a` (`SEED = 42`)  
@@ -123,7 +123,7 @@
 
 ---
 
-## 6. Trame prête pour vos ~10 min de soutenance (Lot A)
+## 6. Trame prête pour vos ~10 min de soutenance (Prétraitement & LDA)
 
 1. **Problématique & Jeu de données (2 min)** : Enron (emails réels bruités) + Bitext (`26 586` tickets nettoyés, split `80/20` figé à `SEED=42`). Figure à projeter : `eda_bitext_overview.png`.
 2. **Pipeline RGPD & Anonymisation (2 min 30)** : ordre critique `Structure -> Regex -> NER spaCy (casse conservée) -> question_lda` ; avant/après Enron (`1 094` headers, `450` quotes, `49` signatures, `1 059` `PERSON`) et transparence sur les `2` résidus Enron vs `0` sur Bitext.
