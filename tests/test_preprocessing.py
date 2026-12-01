@@ -138,3 +138,70 @@ def test_full_preprocessor_zero_residual_pii_and_preserves_question_case():
 
     residual = audit_residual_pii(clean_df)
     assert residual["total_residual_pii_hits"] == 0
+
+
+def test_french_preprocessing_filters_french_stopwords_and_keeps_accents():
+    df = pd.DataFrame(
+        [
+            {
+                "ticket_id": "FR_001",
+                "raw_question": (
+                    "Bonjour Paul Martin,\n"
+                    "Comment puis-je télécharger ma facture #FAC-2026-10 ? "
+                    "Appelez-moi au 0612345678 ou paul@exemple.fr.\n"
+                    "Cordialement,\nPaul Martin"
+                ),
+                "raw_response": "Votre facture est disponible dans l'espace client.",
+                "category": "FACTURE",
+                "intent": "telecharger_facture",
+            }
+        ]
+    )
+    prep = EmailTicketPreprocessor(spacy_model="fr_core_news_sm", prefer_spacy=False, language="fr")
+    clean_df, _ = prep.transform_dataframe(df)
+
+    q_clean = clean_df.loc[0, "question"]
+    q_lda = clean_df.loc[0, "question_lda"]
+    assert "[PERSON]" in q_clean
+    assert "[PHONE]" in q_clean
+    assert "[EMAIL]" in q_clean
+    assert "Cordialement" not in q_clean
+    assert "télécharger" in q_lda
+    assert "facture" in q_lda
+    assert "comment" not in q_lda.split()
+    assert "bonjour" not in q_lda.split()
+    assert audit_residual_pii(clean_df)["total_residual_pii_hits"] == 0
+
+
+def test_formal_closing_yours_faithfully_and_honorifics_masked():
+    df = pd.DataFrame(
+        [
+            {
+                "ticket_id": "FORMAL_001",
+                "raw_question": (
+                    "Subject: Recommendation letter\n\n"
+                    "Dear Sir or Madam,\n"
+                    "I strongly recommend Mr. Mahmoudou and Dr. Claire Dupont for this role.\n\n"
+                    "Yours faithfully,\n\n"
+                    "Bouba\n"
+                    "Student, ENSPM"
+                ),
+                "raw_response": "",
+                "category": "OTHER",
+                "intent": "other",
+            }
+        ]
+    )
+    prep = EmailTicketPreprocessor(prefer_spacy=False, language="en")
+    clean_df, metrics = prep.transform_dataframe(df)
+    cleaned = clean_df.loc[0, "question"]
+
+    assert metrics.headers_removed == 1
+    assert metrics.signatures_removed == 1
+    assert "Mahmoudou" not in cleaned
+    assert "Claire Dupont" not in cleaned
+    assert "Bouba" not in cleaned
+    assert "Yours faithfully" not in cleaned
+    assert "Dear Sir or Madam" in cleaned
+    assert "Mr. [PERSON]" in cleaned
+    assert "Dr. [PERSON]" in cleaned

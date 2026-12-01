@@ -25,6 +25,12 @@ SUPPORT_FILLER_STOPWORDS: frozenset[str] = frozenset(
         "dear",
         "sir",
         "madam",
+        "mr",
+        "mrs",
+        "ms",
+        "dr",
+        "mme",
+        "mlle",
         "please",
         "pls",
         "thank",
@@ -59,6 +65,28 @@ SUPPORT_FILLER_STOPWORDS: frozenset[str] = frozenset(
 )
 
 ALL_LDA_STOPWORDS: frozenset[str] = frozenset(ENGLISH_STOP_WORDS) | SUPPORT_FILLER_STOPWORDS
+
+# Stopwords français légers pour permettre de tester le pipeline sur un corpus FR
+FRENCH_STOP_WORDS: frozenset[str] = frozenset(
+    {
+        "alors", "au", "aucuns", "aussi", "autre", "avant", "avec", "avoir", "bon",
+        "car", "ce", "cela", "ces", "ceux", "chaque", "ci", "comme", "comment",
+        "dans", "de", "des", "du", "dedans", "dehors", "depuis", "deux", "devrait",
+        "doit", "donc", "dos", "droite", "début", "elle", "elles", "en", "encore",
+        "essai", "est", "et", "eu", "fait", "faites", "fois", "font", "force",
+        "haut", "hors", "ici", "il", "ils", "je", "juste", "la", "le", "les",
+        "leur", "là", "ma", "maintenant", "mais", "mes", "mine", "moins", "mon",
+        "mot", "même", "ni", "nommés", "notre", "nous", "nouveaux", "ou", "où",
+        "par", "parce", "parole", "pas", "personnes", "peut", "peu", "pièce",
+        "plupart", "pour", "pourquoi", "quand", "que", "quel", "quelle", "quelles",
+        "quels", "qui", "sa", "sans", "ses", "seulement", "si", "sien", "son",
+        "sont", "sous", "soyez", "sujet", "sur", "ta", "tandis", "tellement",
+        "tels", "tes", "ton", "tous", "tout", "trop", "très", "tu", "un", "une",
+        "valeur", "voie", "voient", "vont", "votre", "vous", "vu", "ça", "étaient",
+        "état", "étions", "été", "être", "svp", "sil", "vous", "plaît", "plait",
+        "pouvez", "puis", "veux", "voudrais", "besoin", "aide", "aider",
+    }
+)
 
 # Organisations/prestataires légitimes dans une FAQ support qu'il ne faut pas masquer par erreur
 DEFAULT_ORG_ALLOWLIST: frozenset[str] = frozenset(
@@ -135,6 +163,14 @@ PII_PLACEHOLDER_TO_LDA_TOKEN: dict[str, str] = {
     "[USER_HANDLE]": "",
 }
 
+FRENCH_PII_PLACEHOLDER_TO_LDA_TOKEN: dict[str, str] = {
+    **PII_PLACEHOLDER_TO_LDA_TOKEN,
+    "[ORDER_ID]": "commande",
+    "[INVOICE_ID]": "facture",
+    "[TRACKING_ID]": "suivi",
+    "[ACCOUNT_ID]": "compte",
+}
+
 # --- Expressions régulières structurelles ---
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 EMAIL_HEADER_LINE_RE = re.compile(
@@ -150,8 +186,10 @@ LEGAL_DISCLAIMER_RE = re.compile(
 )
 SIG_DELIMITER_RE = re.compile(r"^(?:--\s*|___+|---+|===+)\s*$")
 SIG_CLOSING_RE = re.compile(
-    r"^(?:best regards|kind regards|warm regards|regards|sincerely|yours truly|cheers|"
-    r"thank you|thanks|many thanks|cordialement|bien cordialement|cdlt|"
+    r"^(?:best regards|kind regards|warm regards|warmest regards|regards|sincerely|"
+    r"yours truly|yours faithfully|yours sincerely|faithfully yours|sincerely yours|"
+    r"respectfully|respectfully yours|cheers|thank you|thanks|many thanks|"
+    r"cordialement|bien cordialement|cdlt|salutations distinguées|veuillez agréer|"
     r"sent from my (?:iphone|ipad|android|mobile)|envoyé depuis mon (?:iphone|android))[\s,!.]*$",
     re.IGNORECASE,
 )
@@ -189,6 +227,10 @@ ISO_DATE_RE = re.compile(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 SALUTATION_NAME_RE = re.compile(
     r"\b(Hi|Hello|Dear|Bonjour|Salut|My name is|I am|Je m'appelle)\s+"
     r"([A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]+(?:\s+[A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]+){0,2})\b"
+)
+HONORIFIC_NAME_RE = re.compile(
+    r"\b(Mr\.?|Mrs\.?|Ms\.?|Miss|Dr\.?|Prof\.?|M\.|Mme\.?|Mlle\.?|Monsieur|Madame|Pr\.?)\s+"
+    r"([A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]{1,}(?:\s+[A-ZÀ-ÖØ-Ý][a-zà-öø-ÿ'-]{1,}){0,1})\b"
 )
 
 
@@ -441,22 +483,56 @@ class NERAnonymizer:
 
     @staticmethod
     def _fallback_salutation_mask(text: str, counts: Counter) -> str:
-        def _repl(match: re.Match[str]) -> str:
+        ignored = {
+            "support",
+            "customer",
+            "team",
+            "madam",
+            "madame",
+            "monsieur",
+            "sir",
+            "all",
+            "director",
+            "president",
+            "manager",
+        }
+
+        def _repl_salutation(match: re.Match[str]) -> str:
             intro = match.group(1)
             candidate_name = match.group(2)
-            # Évite de masquer un mot commun après "Hello Support" / "Dear Customer"
-            if candidate_name.lower() in {"support", "customer", "team", "madam", "sir", "all"}:
+            if candidate_name.lower() in ignored:
                 return match.group(0)
             counts["PERSON_FALLBACK"] += 1
             return f"{intro} [PERSON]"
 
-        return SALUTATION_NAME_RE.sub(_repl, text)
+        def _repl_honorific(match: re.Match[str]) -> str:
+            title = match.group(1)
+            candidate_name = match.group(2)
+            if candidate_name.lower() in ignored:
+                return match.group(0)
+            counts["PERSON_FALLBACK"] += 1
+            return f"{title} [PERSON]"
+
+        masked = SALUTATION_NAME_RE.sub(_repl_salutation, text)
+        return HONORIFIC_NAME_RE.sub(_repl_honorific, masked)
 
 
 class TextNormalizerForLDA:
     """Normalisation dédiée à TF-IDF + LDA (minuscules, stopwords, lemmatisation)."""
 
-    def __init__(self, spacy_model: str = "en_core_web_sm", use_spacy_lemma: bool = True) -> None:
+    def __init__(
+        self,
+        spacy_model: str = "en_core_web_sm",
+        use_spacy_lemma: bool = True,
+        language: str = "en",
+    ) -> None:
+        if language not in {"en", "fr"}:
+            raise ValueError("language doit être 'en' ou 'fr'")
+        self.language = language
+        self.stopwords = ALL_LDA_STOPWORDS | FRENCH_STOP_WORDS if language == "fr" else ALL_LDA_STOPWORDS
+        self.placeholder_map = (
+            FRENCH_PII_PLACEHOLDER_TO_LDA_TOKEN if language == "fr" else PII_PLACEHOLDER_TO_LDA_TOKEN
+        )
         self.nlp = None
         self.wordnet_lemmatizer = None
 
@@ -468,7 +544,7 @@ class TextNormalizerForLDA:
             except Exception:
                 self.nlp = None
 
-        if self.nlp is None:
+        if self.nlp is None and language == "en":
             try:
                 from nltk.stem import WordNetLemmatizer
 
@@ -480,7 +556,7 @@ class TextNormalizerForLDA:
 
     def normalize_batch(self, texts: Iterable[str], batch_size: int = 256) -> list[str]:
         """Normalise un lot de textes anonymisés pour TF-IDF/LDA sans modifier la colonne source."""
-        pre_cleaned = [self._prepare_raw_for_lda(str(t or "")) for t in texts]
+        pre_cleaned = [self._prepare_raw_for_lda(str(t or ""), self.placeholder_map) for t in texts]
 
         if self.nlp is not None:
             results: list[str] = []
@@ -490,8 +566,8 @@ class TextNormalizerForLDA:
                     for tok in doc
                     if tok.is_alpha
                     and len(tok.lemma_) >= 2
-                    and tok.lemma_.lower() not in ALL_LDA_STOPWORDS
-                    and tok.text.lower() not in ALL_LDA_STOPWORDS
+                    and tok.lemma_.lower() not in self.stopwords
+                    and tok.text.lower() not in self.stopwords
                 ]
                 results.append(" ".join(tokens))
             return results
@@ -499,9 +575,13 @@ class TextNormalizerForLDA:
         return [self._normalize_light(text) for text in pre_cleaned]
 
     @staticmethod
-    def _prepare_raw_for_lda(text: str) -> str:
+    def _prepare_raw_for_lda(
+        text: str,
+        placeholder_map: Optional[dict[str, str]] = None,
+    ) -> str:
+        mapping = placeholder_map or PII_PLACEHOLDER_TO_LDA_TOKEN
         out = text
-        for tag, replacement in PII_PLACEHOLDER_TO_LDA_TOKEN.items():
+        for tag, replacement in mapping.items():
             out = out.replace(tag, f" {replacement} " if replacement else " ")
         out = out.lower()
         out = re.sub(r"[^a-zà-öø-ÿ\s]", " ", out)
@@ -511,11 +591,11 @@ class TextNormalizerForLDA:
     def _normalize_light(self, prepared_text: str) -> str:
         tokens: list[str] = []
         for tok in prepared_text.split():
-            if len(tok) < 2 or tok in ALL_LDA_STOPWORDS:
+            if len(tok) < 2 or tok in self.stopwords:
                 continue
             if self.wordnet_lemmatizer is not None:
                 tok = self.wordnet_lemmatizer.lemmatize(tok)
-                if tok in ALL_LDA_STOPWORDS or len(tok) < 2:
+                if tok in self.stopwords or len(tok) < 2:
                     continue
             tokens.append(tok)
         return " ".join(tokens)
@@ -530,7 +610,9 @@ class EmailTicketPreprocessor:
         anonymize_org: bool = False,
         anonymize_loc: bool = False,
         prefer_spacy: bool = True,
+        language: str = "en",
     ) -> None:
+        self.language = language
         self.ner_anonymizer = NERAnonymizer(
             spacy_model=spacy_model,
             anonymize_org=anonymize_org,
@@ -540,6 +622,7 @@ class EmailTicketPreprocessor:
         self.lda_normalizer = TextNormalizerForLDA(
             spacy_model=spacy_model,
             use_spacy_lemma=prefer_spacy,
+            language=language,
         )
 
     def transform_dataframe(
