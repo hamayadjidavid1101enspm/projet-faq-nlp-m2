@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import itertools
+import logging
+import os
+import warnings
 from pathlib import Path
 from typing import Any, Optional
 
@@ -18,6 +21,26 @@ from src.config import (
 )
 
 
+def _silence_unauthenticated_hf_warnings() -> None:
+    """Masque l'avertissement HF_TOKEN lors de la lecture anonyme des datasets publics."""
+    if os.environ.get("HF_TOKEN"):
+        return
+    os.environ.setdefault("HF_HUB_VERBOSITY", "error")
+    warnings.filterwarnings(
+        "ignore",
+        message=r".*unauthenticated requests to the HF Hub.*",
+        category=UserWarning,
+    )
+    logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
+    logging.getLogger("huggingface_hub.utils._http").setLevel(logging.ERROR)
+    try:
+        from huggingface_hub.utils import logging as hf_logging
+
+        hf_logging.set_verbosity_error()
+    except Exception:
+        pass
+
+
 def load_bitext_dataset(
     max_samples: Optional[int] = None,
     seed: int = SEED,
@@ -27,6 +50,7 @@ def load_bitext_dataset(
     Retourne un DataFrame normalisé contenant :
     ticket_id, raw_question, raw_response, category, intent, source_dataset.
     """
+    _silence_unauthenticated_hf_warnings()
     from datasets import load_dataset
 
     ds = load_dataset(BITEXT_HF_DATASET, split="train")
@@ -67,6 +91,7 @@ def load_enron_sample(
     Le mode streaming évite de télécharger l'archive complète (>1 Go) sur Colab.
     Utilisé pour valider le nettoyage de vrais emails (en-têtes, signatures, téléphones, noms).
     """
+    _silence_unauthenticated_hf_warnings()
     from datasets import load_dataset
 
     rows: list[dict[str, Any]] = []

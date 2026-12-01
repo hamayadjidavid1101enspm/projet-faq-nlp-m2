@@ -1,8 +1,11 @@
 """Tests unitaires pour le module de nettoyage et d'anonymisation (Tâche 1)."""
 
+import logging
+
 import pandas as pd
 
 from src.data_loader import (
+    _silence_unauthenticated_hf_warnings,
     assign_train_test_split,
     get_noisy_email_demo_fixture,
     load_twitter_support_kaggle,
@@ -205,3 +208,10 @@ def test_formal_closing_yours_faithfully_and_honorifics_masked():
     assert "Dear Sir or Madam" in cleaned
     assert "Mr. [PERSON]" in cleaned
     assert "Dr. [PERSON]" in cleaned
+
+
+def test_silence_unauthenticated_hf_warnings_without_token(monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HF_HUB_VERBOSITY", raising=False)
+    _silence_unauthenticated_hf_warnings()
+    assert logging.getLogger("huggingface_hub.utils._http").level == logging.ERROR
