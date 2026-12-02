@@ -57,14 +57,14 @@ La figure synthétique issue de `notebooks/04_commun_comparaison_faq.ipynb` ([`c
 ### 3.1 Interprétation des écarts observés
 
 1. **Supériorité sémantique de BERTopic sur textes courts :**
-   - Les embeddings `all-mpnet-base-v2` regroupent des synonymes métier (`invoice` / `bill`, `refund` / `reimbursement`, `cancel` / `termination`) en îlots denses bien séparés (visualisés dans `data/processed/umap_topics_vs_intents.png`). BERTopic surperforme LDA de **+0.187 point de NMI** (`0.889` contre `0.7018`) et **+0.236 point d'ARI** (`0.723` contre `0.4871`).
-   - Par rapport à la baseline linéaire `TF-IDF + SVD + KMeans` (`k=27`, `NMI = 0.740`), BERTopic conserve un gain de **+0.149 point de NMI**, ce qui démontre que l'amélioration provient bien de la représentation sémantique dense non linéaire et non uniquement du nombre de clusters.
+    - Les embeddings `all-mpnet-base-v2` regroupent des synonymes métier (`invoice` / `bill`, `refund` / `reimbursement`, `cancel` / `termination`) en îlots denses bien séparés (visualisés dans `data/processed/umap_topics_vs_intents.png`). BERTopic surperforme LDA de **+0.187 point de NMI** (`0.889` contre `0.7018`) et **+0.236 point d'ARI** (`0.723` contre `0.4871`).
+    - Par rapport à la baseline linéaire `TF-IDF + SVD + KMeans` (`k=27`, `NMI = 0.740`), BERTopic conserve un gain de **+0.149 point de NMI**, ce qui démontre que l'amélioration provient bien de la représentation sémantique dense non linéaire et non uniquement du nombre de clusters.
 2. **Analyse géométrique de l'indice Silhouette :**
-   - La Silhouette élevée de BERTopic (`0.731`) est mesurée après projection non linéaire **UMAP 5D** et clustering par densité **HDBSCAN** (en excluant `6.5 %` de points bruités `-1`), un espace qui contracte naturellement les clusters. À l'opposé, la Silhouette de LDA (`0.1298`) est calculée directement dans l'espace creux **TF-IDF** de haute dimension (alors que dans son propre espace des distributions de thèmes `θ`, LDA obtient `0.8357`).
-   - Pour une comparaison équitable des deux familles de modèles, nous privilégions donc les métriques externes **NMI**, **ARI**, **Homogénéité** et **Complétude**.
+    - La Silhouette élevée de BERTopic (`0.731`) est mesurée après projection non linéaire **UMAP 5D** et clustering par densité **HDBSCAN** (en excluant `6.5 %` de points bruités `-1`), un espace qui contracte naturellement les clusters. À l'opposé, la Silhouette de LDA (`0.1298`) est calculée directement dans l'espace creux **TF-IDF** de haute dimension (alors que dans son propre espace des distributions de thèmes `θ`, LDA obtient `0.8357`).
+    - Pour une comparaison équitable des deux familles de modèles, nous privilégions donc les métriques externes **NMI**, **ARI**, **Homogénéité** et **Complétude**.
 3. **Cohérence lexicale `NPMI` (`c_npmi`) et comportement TF-IDF vs BoW :**
-   - En `NPMI@10`, BERTopic (`+0.001` via c-TF-IDF `Main`) devance LDA TF-IDF (`-0.0957`) grâce au filtrage explicite des formules génériques du support client (`TEMPLATE_WORDS` et `BITEXT_NOISE_WORDS` dans `src/topic_modeling.py`).
-   - Par ailleurs, notre comparaison **BoW vs TF-IDF à `K=28`** sur `branche-DAVID` confirme la théorie de Blei et al. (2003) : sur des comptages bruts entiers (`BoW`), **LDA atteint `NPMI@5 = +0.1015`** et divise la perplexité par trois (`66.74` contre `202.87` en TF-IDF).
+    - En `NPMI@10`, BERTopic (`+0.001` via c-TF-IDF `Main`) devance LDA TF-IDF (`-0.0957`) grâce au filtrage explicite des formules génériques du support client (`TEMPLATE_WORDS` et `BITEXT_NOISE_WORDS` dans `src/topic_modeling.py`).
+    - Par ailleurs, notre comparaison **BoW vs TF-IDF à `K=28`** sur `branche-DAVID` confirme la théorie de Blei et al. (2003) : sur des comptages bruts entiers (`BoW`), **LDA atteint `NPMI@5 = +0.1015`** et divise la perplexité par trois (`66.74` contre `202.87` en TF-IDF).
 
 ---
 
@@ -77,26 +77,26 @@ La figure synthétique issue de `notebooks/04_commun_comparaison_faq.ipynb` ([`c
   - **BERTopic (`39` clusters -> `39` FAQ)** couvre **`26 / 27`** intentions dominantes, isolant distinctement `change_order`, `delivery_options`, `place_order` et `switch_account`. Seule **`track_refund`** ne dispose d'un cluster dédié dans aucune des deux approches à cette granularité (`min_cluster_size = 200` / `K* = 28`).
 - **Appariement lexical croisé (`notebooks/04_commun_comparaison_faq.ipynb`) :** en associant chaque question FAQ LDA à la question FAQ BERTopic la plus proche par similarité TF-IDF, **seules `53.1 %` des paires partagent la même intention** — illustrant la limite d'un rapprochement purement lexical face aux paraphrases.
 
-### 4.2 Couverture sur les tickets de test inédits
+### 4.2 Couverture sur les tickets de test inédits (comparaison sémantique et lexicale)
 
-| Seuil cosinus | LDA (`32` FAQ, cosinus lexical TF-IDF sur `5 320` tickets) | BERTopic + RAG (`39` FAQ, cosinus dense `all-mpnet-base-v2` sur `4 820` tickets) | Précision d'intention BERTopic | Tickets bien servis BERTopic (couvert + bonne intention) |
-| ---: | ---: | ---: | ---: | ---: |
-| **0.30** | `24.08 %` | **`99.7 %`** | `83.6 %` | **`83.3 %`** |
-| **0.40** | `12.78 %` | **`98.5 %`** | `84.0 %` | `82.7 %` |
-| **0.50** | `6.22 %` | **`94.0 %`** | `85.6 %` | `80.4 %` |
-| **0.60** | `3.48 %` | **`83.3 %`** | `87.9 %` | `73.3 %` |
-| **0.70** | Non évalué (`>0.60` non retenu en lexical) | `66.1 %` | `90.8 %` | `60.0 %` |
-| **0.80** | Non évalué (`>0.60` non retenu en lexical) | `40.7 %` | `94.2 %` | `38.3 %` |
+| Seuil cosinus | LDA (`32` FAQ, TF-IDF lexical sur `5 320` / `5 341` test) | BERTopic (`39` FAQ, **même métrique TF-IDF lexicale** sur `5 341` test) | BERTopic + RAG (`39` FAQ, cosinus dense `all-mpnet-base-v2` sur `4 820` test) | Précision d'intention BERTopic | Tickets bien servis BERTopic (couvert + bonne intention) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| **0.30** | `24.08 %` *(local: `24.56 %`)* | `23.87 %` | **`99.7 %`** | `83.6 %` | **`83.3 %`** |
+| **0.40** | `12.78 %` *(local: `13.11 %`)* | `12.58 %` | **`98.5 %`** | `84.0 %` | `82.7 %` |
+| **0.50** | `6.22 %` *(local: `6.42 %`)* | `6.57 %` | **`94.0 %`** | `85.6 %` | `80.4 %` |
+| **0.60** | `3.48 %` *(local: `3.71 %`)* | `4.18 %` | **`83.3 %`** | `87.9 %` | `73.3 %` |
+| **0.70** | Non retenu (`>0.60` en lexical) | Non retenu | `66.1 %` | `90.8 %` | `60.0 %` |
+| **0.80** | Non retenu (`>0.60` en lexical) | Non retenu | `40.7 %` | `94.2 %` | `38.3 %` |
 
-Ces deux courbes reflètent deux régimes géométriques différents : le cosinus TF-IDF exige un recouvrement exact de mots-clés sur des questions courtes (`~8,7` mots), tandis que les embeddings `all-mpnet-base-v2` capturent la proximité sémantique, offrant un **point de fonctionnement optimal entre `0.50` et `0.60`** (`83.3 %` à `94.0 %` de couverture pour `85.6 %` à `87.9 %` de précision d'intention).
+Ce double test tranche une question méthodologique majeure : **évaluées sur la même métrique TF-IDF lexicale, les `32` questions LDA (`24.56 %` à `0.30`) et les `39` questions BERTopic (`23.87 %` à `0.30`) obtiennent des scores quasiment identiques**. L'écart spectaculaire observé jusqu'à **`99.7 %`** (`83.3 %` à `0.60`) provient donc directement du mécanisme d'appariement sémantique `all-mpnet-base-v2` à l'inférence, avec un **point de fonctionnement optimal entre `0.50` et `0.60`** (`83.3 %` à `94.0 %` de couverture pour `85.6 %` à `87.9 %` de précision d'intention).
 
 ### 4.3 Qualité des réponses (Extractif vs RAG Gemini + règles) et protocole de notation humaine
 
-- **Approche classique (`branche-DAVID`)** : extraction directe de `32` questions représentatives diversifiées MMR associées aux réponses historiques — `0` hallucination possible par construction, mais sensibilité aux coquilles des tickets sources.
+- **Approche classique (`branche-DAVID`)** : extraction directe de `32` questions représentatives diversifiées MMR associées à leurs **`32` réponses historiques Bitext anonymisées** (`data/processed/lda_faq_reference.csv`) — `0` hallucination possible par construction, mais sensibilité aux coquilles des tickets sources.
 - **Approche moderne (`branche-KENZO`)** : synthèse RAG via Gemini (`google-genai`, bascule multi-modèles Flash) à partir des `5` réponses historiques les plus proches dans le même topic :
   - **`39 / 39` réponses générées et validées** par `check_rules` (`0` repli extractif final, longueur entre `31` et `147` mots, moyenne `81.1` mots).
   - **Fidélité cosinus maximale aux sources** : moyenne **`0.894`** (médiane `0.903`, min `0.719`, max `0.973`, écart-type `0.054`).
-- **Grilles d'évaluation humaine unifiées** : nous avons généré via `src/evaluation.py:create_human_evaluation_template` la grille comparative **`data/processed/human_evaluation_lda_vs_bertopic.csv`** réunissant les **`71` fiches FAQ** (`32` LDA + `39` BERTopic + RAG), directement exploitable dans l'onglet dédié (*Notation humaine*, avec mode aveugle) de `scripts/app_test_lot_a.py` selon la grille `pertinence_1_5`, `fidelite_source_1_5`, `clarte_1_5`, `completude_1_5` et `hallucination_0_1`.
+- **Grille d'évaluation humaine unifiée complète** : nous avons généré via `src/evaluation.py:create_human_evaluation_template` la grille comparative **`data/processed/human_evaluation_lda_vs_bertopic.csv`** réunissant l'intégralité des **`71` paires complètes `(question, réponse)`** (`32` historiques Bitext de LDA + `39` réponses RAG Gemini), prête pour la saisie des notes (`pertinence_1_5`, `fidelite_source_1_5`, `clarte_1_5`, `completude_1_5` et `hallucination_0_1`) depuis l'onglet dédié (*Notation humaine*, avec mode aveugle) de `scripts/app_test_lot_a.py`.
 
 ---
 
@@ -105,14 +105,14 @@ Ces deux courbes reflètent deux régimes géométriques différents : le cosinu
 ### 5.1 Erreurs relevées dans les deux approches
 
 - **Limites de LDA (`branche-DAVID`) :**
-  1. **`8.3 %` (`1 766` tickets)** présentent une assignation incertaine (`prob < 0.35`).
-  2. **Chevauchement lexical entre intentions proches** : le **Cluster 20** (`intent_purity = 0.2916`) fusionne `edit_account` (212), `switch_account` (193) et `delete_account` (182) autour du terme `account`, et le **Cluster 17** (`0.3063`) regroupe `payment_issue`, `track_refund` et `delivery_options`.
-  3. **Bruit résiduel sur certaines FAQ extractives** : coquilles d'origine (`aq` dans `LDA_FAQ_022`, `porocessed` et `Currency Symbol[AMOUNT]` dans `LDA_FAQ_028`) et termes familiers captés par les topics `6` et `19`.
+    1. **`8.3 %` (`1 766` tickets)** présentent une assignation incertaine (`prob < 0.35`).
+    2. **Chevauchement lexical entre intentions proches** : le **Cluster 20** (`intent_purity = 0.2916`) fusionne `edit_account` (212), `switch_account` (193) et `delete_account` (182) autour du terme `account`, et le **Cluster 17** (`0.3063`) regroupe `payment_issue`, `track_refund` et `delivery_options`.
+    3. **Bruit résiduel sur certaines FAQ extractives** : coquilles d'origine (`aq` dans `LDA_FAQ_022`, `porocessed` et `Currency Symbol[AMOUNT]` dans `LDA_FAQ_028`) et termes familiers captés par les topics `6` et `19`.
 - **Limites de BERTopic + RAG (`branche-KENZO`) :**
-  1. **`6.5 %` d'outliers (`-1`)** sur le jeu d'entraînement (`4.7 %` sur le corpus complet) nécessitant une réaffectation ou une revue humaine.
-  2. **Sensibilité à `min_cluster_size`** : à `200`, l'intention `track_refund` est absorbée ; abaisser ce seuil fragmente excessivement l'espace (`77` à `235` clusters observés dans `grid_hdbscan.csv`).
-  3. **Dépendance aux quotas API externes** : les logs d'exécution de `notebooks/03_faq_pipeline.ipynb` montrent des erreurs `429 RESOURCE_EXHAUSTED` / `404 NOT_FOUND`, contournées par le basculement automatique entre modèles et le mode `extractive`.
-  4. **Placeholders semi-génériques dans les réponses synthétisées** : la fiche `topic = 0` de `faq.csv` génère par exemple `'{{Settings}}' / '{{Profile}}'` et demande une relecture éditoriale avant mise en ligne.
+    1. **`6.5 %` d'outliers (`-1`)** sur le jeu d'entraînement (`4.7 %` sur le corpus complet) nécessitant une réaffectation ou une revue humaine.
+    2. **Sensibilité à `min_cluster_size`** : à `200`, l'intention `track_refund` est absorbée ; abaisser ce seuil fragmente excessivement l'espace (`77` à `235` clusters observés dans `grid_hdbscan.csv`).
+    3. **Dépendance aux quotas API externes** : les logs d'exécution de `notebooks/03_faq_pipeline.ipynb` montrent des erreurs `429 RESOURCE_EXHAUSTED` / `404 NOT_FOUND`, contournées par le basculement automatique entre modèles et le mode `extractive`.
+    4. **Placeholders semi-génériques dans les réponses synthétisées** : la fiche `topic = 0` de `faq.csv` génère par exemple `'{{Settings}}' / '{{Profile}}'` et demande une relecture éditoriale avant mise en ligne.
 
 ### 5.2 Audit RGPD comparé
 

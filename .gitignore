@@ -36,6 +36,8 @@ data/processed/*
 !data/processed/human_evaluation_lda_vs_bertopic.csv
 !data/processed/lda_vs_bertopic_summary.csv
 !data/processed/comparison_lda_vs_bertopic.png
+!data/processed/lda_faq_reference.csv
+!data/processed/lexical_coverage_comparison.csv
 *.parquet
 *.pkl
 *.joblib

@@ -978,6 +978,8 @@ def load_comparison_artifacts() -> dict:
         "cov_p2_df": pd.DataFrame(),
         "comp_p2_df": pd.DataFrame(),
         "faq_p2_df": pd.DataFrame(),
+        "lda_ref_df": pd.DataFrame(),
+        "lex_cov_df": pd.DataFrame(),
         "umap_img": None,
         "comp_img": None,
     }
@@ -986,6 +988,8 @@ def load_comparison_artifacts() -> dict:
         "cov_p2_df": PROCESSED_DIR / "coverage_test.csv",
         "comp_p2_df": PROCESSED_DIR / "comparison_methods.csv",
         "faq_p2_df": PROCESSED_DIR / "faq.csv",
+        "lda_ref_df": PROCESSED_DIR / "lda_faq_reference.csv",
+        "lex_cov_df": PROCESSED_DIR / "lexical_coverage_comparison.csv",
     }
     for key, path in csv_targets.items():
         if path.exists():
@@ -1045,38 +1049,46 @@ def build_alignment_comparison_chart(lda_metrics: dict) -> alt.Chart:
     )
 
 
-def build_coverage_comparison_chart(cov_p2_df: pd.DataFrame) -> alt.Chart:
-    """Compare la couverture test sémantique (BERTopic) vs lexicale (LDA TF-IDF)."""
+def build_coverage_comparison_chart(
+    cov_p2_df: pd.DataFrame,
+    lex_cov_df: pd.DataFrame | None = None,
+) -> alt.Chart:
+    """Compare la couverture test sémantique (BERTopic) vs lexicale (LDA et BERTopic en TF-IDF)."""
     palette = get_chart_palette()
-    lda_cov = {0.3: 24.08, 0.4: 12.78, 0.5: 6.22, 0.6: 3.48}
     rows = []
-    for t, val in lda_cov.items():
-        rows.append({"Seuil": t, "Série": "LDA lexical (%)", "Couverture (%)": val})
+    if lex_cov_df is not None and not lex_cov_df.empty:
+        for _, r in lex_cov_df.iterrows():
+            t = float(r["seuil"])
+            rows.append({"Seuil": t, "Série": "LDA (TF-IDF)", "Couverture (%)": float(r["lda_tfidf_%"])})
+            rows.append({"Seuil": t, "Série": "BERTopic (TF-IDF)", "Couverture (%)": float(r["bertopic_tfidf_%"])})
+    else:
+        for t, val in ((0.3, 24.08), (0.4, 12.78), (0.5, 6.22), (0.6, 3.48)):
+            rows.append({"Seuil": t, "Série": "LDA (TF-IDF)", "Couverture (%)": val})
+
     if not cov_p2_df.empty:
         sub = cov_p2_df[cov_p2_df["seuil"].isin([0.3, 0.4, 0.5, 0.6])]
         for _, r in sub.iterrows():
-            rows.append({"Seuil": float(r["seuil"]), "Série": "BERTopic (%)", "Couverture (%)": float(r["couverture_%"])})
+            rows.append({"Seuil": float(r["seuil"]), "Série": "BERTopic (mpnet)", "Couverture (%)": float(r["couverture_%"])})
             rows.append({"Seuil": float(r["seuil"]), "Série": "Bien servies (%)", "Couverture (%)": float(r["bien_servies_%"])})
 
+    domain = ["BERTopic (mpnet)", "Bien servies (%)", "LDA (TF-IDF)", "BERTopic (TF-IDF)"]
+    colors = [palette["secondary"], palette["highlight"], palette["primary"], palette["neutral"]]
     df_plot = pd.DataFrame(rows)
     return (
         alt.Chart(df_plot)
-        .mark_line(point=alt.OverlayMarkDef(filled=True, size=65), strokeWidth=2.4)
+        .mark_line(point=alt.OverlayMarkDef(filled=True, size=65), strokeWidth=2.3)
         .encode(
             x=alt.X("Seuil:Q", title="Seuil de similarité cosinus", axis=alt.Axis(values=[0.3, 0.4, 0.5, 0.6])),
             y=alt.Y("Couverture (%):Q", scale=alt.Scale(domain=[0, 108]), title="Couverture (%)", axis=alt.Axis(labelPadding=6)),
             color=alt.Color(
                 "Série:N",
-                scale=alt.Scale(
-                    domain=["BERTopic (%)", "Bien servies (%)", "LDA lexical (%)"],
-                    range=[palette["secondary"], palette["highlight"], palette["primary"]],
-                ),
-                legend=alt.Legend(orient="top", title=None, columns=3, labelLimit=140),
+                scale=alt.Scale(domain=domain, range=colors),
+                legend=alt.Legend(orient="top", title=None, columns=2, labelLimit=160),
             ),
             tooltip=[
                 alt.Tooltip("Série:N"),
                 alt.Tooltip("Seuil:Q", format=".2f"),
-                alt.Tooltip("Couverture (%):Q", format=".1f"),
+                alt.Tooltip("Couverture (%):Q", format=".2f"),
             ],
         )
         .properties(height=280, padding={"left": 12, "right": 10, "top": 6, "bottom": 6})
@@ -1121,8 +1133,8 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
 
     with c_right.container(border=True, height="stretch"):
         st.subheader(":material/stacked_line_chart: Couverture sur jeu de test")
-        st.altair_chart(build_coverage_comparison_chart(cov_p2_df), width="stretch")
-        st.caption("Note : BERTopic mesure en cosinus sémantique dense (4 820 test) vs cosinus lexical TF-IDF pour LDA (5 320 test).")
+        st.altair_chart(build_coverage_comparison_chart(cov_p2_df, comp_arts.get("lex_cov_df")), width="stretch")
+        st.caption("En TF-IDF lexical, LDA (24,6 %) et BERTopic (23,9 %) sont équivalents ; all-mpnet-base-v2 élève la couverture à 99,7 %.")
 
     if not summary_df.empty:
         with st.container(border=True):
@@ -1156,7 +1168,9 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
             with st.container(border=True):
                 st.subheader(":material/compare_arrows: Comparateur concret de fiches FAQ par intention")
                 sel_intent = st.selectbox("Intention métier à comparer", common_intents)
-                lda_sub = lda_faq_df[lda_faq_df["dominant_intent"] == sel_intent]
+                lda_ref_df = comp_arts.get("lda_ref_df", pd.DataFrame())
+                lda_source = lda_ref_df if not lda_ref_df.empty else lda_faq_df
+                lda_sub = lda_source[lda_source["dominant_intent"] == sel_intent]
                 bt_sub = faq_p2_df[faq_p2_df["intent_dominant"] == sel_intent]
                 col_a, col_b = st.columns(2, gap="medium")
                 with col_a.container(border=True, height="stretch"):
@@ -1164,7 +1178,12 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
                     for _, r in lda_sub.iterrows():
                         st.markdown(f"**{r['faq_id']}** · Cluster `{r['cluster_id']}` · Prob. `{r['topic_prob']:.3f}`")
                         st.write(r["representative_question"])
-                    st.caption("Réponse : ticket historique associé sans génération LLM (0 hallucination, mais bruit lexical éventuel).")
+                        hist = str(r.get("historical_response", "")).strip()
+                        if hist:
+                            st.markdown("**Réponse historique associée :**")
+                            st.write(hist)
+                    if "historical_response" not in lda_sub.columns:
+                        st.caption("Réponse : ticket historique associé sans génération LLM (0 hallucination).")
                 with col_b.container(border=True, height="stretch"):
                     st.badge("BERTopic + RAG Gemini · branche-KENZO", color="green")
                     r_bt = bt_sub.iloc[0]

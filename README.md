@@ -18,9 +18,11 @@ Pipeline collaboratif complet réunissant sur `main` les travaux de **David** (`
 ├── .streamlit/
 │   └── config.toml                          # Charte graphique unifiée des apps Streamlit
 ├── docs/
-│   ├── protocol_binome.md                   # Contrat de données et protocole d'évaluation
-│   ├── rapport_lot_a_personne1.md           # Dossier technique Prétraitement RGPD & LDA (branche-DAVID)
-│   └── rapport_comparatif_lda_vs_bertopic.md # Rapport comparatif complet LDA vs BERTopic
+│   ├── protocol_binome.md                      # Contrat de données et protocole d'évaluation
+│   ├── rapport_lot_a_personne1.md              # Dossier technique Prétraitement RGPD & LDA (branche-DAVID)
+│   ├── rapport_comparatif_lda_vs_bertopic.md   # Rapport comparatif complet LDA vs BERTopic
+│   ├── rapport_comparatif_lda_vs_bertopic.pdf  # Export PDF illustré prêt à déposer
+│   └── soutenance_binome_20min.md              # Support de soutenance orale (20 min) & Q&A jury
 ├── src/
 │   ├── config.py                            # Seed globale (SEED=42), chemins, schéma commun
 │   ├── evaluation.py                        # NPMI, Silhouette, couverture FAQ, grille humaine

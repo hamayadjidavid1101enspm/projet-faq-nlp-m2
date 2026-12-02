@@ -1,36 +1,124 @@
 faq_id,source_method,cluster_id,faq_question,generated_response,pertinence_1_5,fidelite_source_1_5,clarte_1_5,completude_1_5,hallucination_0_1,commentaire_evaluateur
-LDA_FAQ_001,LDA,0,"I need to download my invoice [ID_NUMBER], can you help me?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_002,LDA,1,how do I check how long it takes for the product to arrive?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_003,LDA,2,"I have to check your payment options, can you help me?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_004,LDA,3,could you help me retrieving my user profile PIN code?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_005,LDA,4,"I have got to change to the Account Type account, how to do it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_006,LDA,5,could you help me set up the new shipping address?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_007,LDA,6,"I need to check the payment methods, how to do it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_008,LDA,7,"I have to check the withdrawal charge, how can I do it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_009,LDA,8,"my shipping address changed, can I update it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_010,LDA,9,where can I edit my delivery address?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_011,LDA,10,can you help me report an issue with online payments?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_012,LDA,10,where to inform of a sign-up error?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_013,LDA,11,can you help me to unsubscribe to your corporate newsletter?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_014,LDA,12,"I ordered some products, how to cancel purchase [ORDER_ID]?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_015,LDA,12,what do I have to do to change an item of purchase [ORDER_ID]?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_016,LDA,13,"I never use my Account Category account, could I cancel it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_017,LDA,13,"I want to open a Account Type account for my son, how can I do it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_018,LDA,14,"I never use the standard account, how can I remove it?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_019,LDA,15,can you help me checking how soon can I expect my product?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_020,LDA,16,can I check what hours I can contact customer service?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_021,LDA,17,could ya help me solving an error with payments,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_022,LDA,18,where to take aq quick look at the invoices from [PERSON]?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_023,LDA,19,where can I check my invoices from [PERSON]?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_024,LDA,20,how can I switch to the Account Type account?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_025,LDA,21,where do I check the early termination charge?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_026,LDA,22,can I check in which situations can I request a refund?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_027,LDA,23,how could I obtain rebates of money?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_028,LDA,23,"I am waiting for a refund of Currency Symbol[AMOUNT], has it been porocessed?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_029,LDA,24,can you help me speaking with a human agent ?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_030,LDA,25,how can I check purchase [ORDER_ID] current status?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_031,LDA,26,how to file a consumer claim against your company?,Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
-LDA_FAQ_032,LDA,27,"I have to leave feedback for a product, can you help me?",Réponse historique Bitext associée au ticket représentatif (split train),,,,,,
+LDA_FAQ_001,LDA,0,"I need to download my invoice [ID_NUMBER], can you help me?","Of course! I understand your requirement to download invoice #[INVOICE_ID]. Let me walk you through the process step by step. First, log in to your account on our website. Then, navigate to the 'Billing' section and look for the option to download invoices. You should be able to locate the specific invoice by entering the invoice number #[INVOICE_ID]. If you encounter any issues or need further assistance, feel free to let me know. I'm here to help you every step of the way.",,,,,,
+LDA_FAQ_002,LDA,1,how do I check how long it takes for the product to arrive?,"We understand that you are interested in checking the estimated delivery time of your product. To provide you with accurate information, could you please provide the [TRACKING_ID] or [ORDER_ID]? With this information, we can quickly look up the details and provide you with the most up-to-date delivery estimate. Your patience is greatly appreciated as we work together to ensure a seamless delivery experience. How can I assist you further?",,,,,,
+LDA_FAQ_003,LDA,2,"I have to check your payment options, can you help me?","I'm happy to help! I'm here to assist you in checking our available payment options. We offer a variety of convenient payment methods to cater to your needs. Here's a summary of our accepted payment options:
+
+- **Credit/Debit Card:** We accept major cards such as Visa, Mastercard, and American Express.
+- **PayPal:** A widely used and secure online payment method.
+- **Bank Transfer:** You can make direct payments from your bank account.
+- **Mobile Wallets:** We support mobile payment platforms like Apple Pay and Google Pay.
+
+These payment methods should provide you with flexibility and ease while making a purchase. If you need further information or have any questions about a specific payment method, feel free to let me know. I'm here to help you every step of the way!",,,,,,
+LDA_FAQ_004,LDA,3,could you help me retrieving my user profile PIN code?,"For sure! I understand that you're seeking assistance with retrieving your user profile PIN code. Losing or forgetting your PIN can be frustrating, but don't worry, we're here to help you regain access. Here's what you can do:
+
+1. Visit the ""Account Recovery Page"" on our platform.
+2. Look for the option to retrieve your PIN code. It might be labeled as ""Forgot PIN"" or something similar.
+3. Follow the instructions provided on the page. You may be asked to provide some identifying information to verify your account.
+4. Once your identity is confirmed, you should receive an email or message containing your PIN code.
+5. If you don't receive the email or if you have any further difficulties, please don't hesitate to reach out to our customer support team at [PHONE] or through the live chat on our website at [URL].
+
+We understand the importance of accessing your user profile, and we're committed to assisting you every step of the way. Feel free to let us know if you have any other questions or concerns.",,,,,,
+LDA_FAQ_005,LDA,4,"I have got to change to the Account Type account, how to do it?","I'm on it! I'm thrilled to assist you in upgrading to our exceptional Account Type account. Let's make this transition smooth and rewarding:
+
+1. **Access Your Account:** Begin by logging into our platform.
+2. **Account Settings:** Once inside, navigate to your account settings or profile section.
+3. **Upgrade Options:** Look for an option labeled ""Upgrade"" or ""Switch Account Type"".
+4. **Select Account Type Account:** Choose the ""Account Type Account"" option from the available list.
+5. **Finalize the Switch:** Follow the on-screen instructions to complete the upgrade process.
+
+If you encounter any challenges or have further questions, please don't hesitate to reach out. Your decision to upgrade is commendable and the numerous benefits of the Account Type account await you. Let's make sure you experience the full power of our platform!""",,,,,,
+LDA_FAQ_006,LDA,5,could you help me set up the new shipping address?,"I'll do my best! I am here to guide you in setting up your new shipping address. Please follow the step-by-step instructions below:
+
+1. Log in to your account on our website.
+2. Navigate to the ""My Account"" or ""Profile"" section.
+3. Look for the ""Shipping Addresses"" or similar option.
+4. Select the option to ""Add a New Address"" or ""Edit Shipping Addresses"".
+5. Fill in the required fields with the accurate details of your new shipping address, such as the street name, city, state, and zip code.
+6. Once you have entered all the necessary information, review it to ensure its accuracy.
+7. Save the changes you made to confirm and update your new shipping address.
+
+If you encounter any difficulties or have specific questions during this process, please don't hesitate to reach out. I'll be more than happy to provide further assistance.",,,,,,
+LDA_FAQ_007,LDA,6,"I need to check the payment methods, how to do it?","Thank you for reaching out! I'm here to guide you on how to check the payment methods available. To access our accepted payment options, follow these steps:
+
+1. Visit our website and navigate to the ""Payment Methods"" section.
+2. On the homepage, locate the menu or header labeled ""Payment"" or ""Payments.""
+3. Click on the ""Payment Methods"" tab in the dropdown menu or sidebar.
+4. You will be redirected to a page with a comprehensive list of our available payment methods.
+5. Take a moment to review the different options and choose the one that suits you best.
+
+If you encounter any difficulties or would like further assistance, please don't hesitate to reach out. We're here to ensure you have a seamless experience throughout your payment process.",,,,,,
+LDA_FAQ_008,LDA,7,"I have to check the withdrawal charge, how can I do it?","No problem! I can help you with checking the withdrawal charge. To do this, you can either visit our website and log into your account, or you can give our customer service hotline a call. Our representatives will be happy to assist you and provide all the necessary information regarding the withdrawal charge.",,,,,,
+LDA_FAQ_009,LDA,8,"my shipping address changed, can I update it?","Definitely! If your shipping address has changed, we can definitely help you update it. Please provide us with the correct address details, and we will make sure your package is delivered to the right location.",,,,,,
+LDA_FAQ_010,LDA,9,where can I edit my delivery address?,"To edit your delivery address, please log in to your account on our website. Once you're logged in, navigate to the ""Account Settings"" or ""My Profile"" section. There, you should find an option to edit your address details. If you need any further assistance, please don't hesitate to reach out to our customer support team.",,,,,,
+LDA_FAQ_011,LDA,10,can you help me report an issue with online payments?,"For sure! I'm here to assist you with reporting any issues you face while making online payments. We understand how frustrating it can be, and we appreciate you bringing it to our attention. To ensure accurate reporting and prompt resolution, please provide us with details about the specific issue you encountered. This could include any error messages, transaction details, or steps you followed before encountering the problem. With this information, we can investigate the issue thoroughly and work towards a swift resolution. Thank you for reaching out, and rest assured, we're committed to resolving this issue for you.""",,,,,,
+LDA_FAQ_012,LDA,10,where to inform of a sign-up error?,"We appreciate your vigilance in reporting the sign-up error you've encountered. To ensure a swift resolution, you can inform us about the issue by reaching out to our dedicated support team. They are available Customer Support Hours at [PHONE] or via the Live Chat on our website at [URL]. Rest assured, your feedback is crucial in helping us improve our sign-up process and provide you with a seamless experience. Thank you for your cooperation.",,,,,,
+LDA_FAQ_013,LDA,11,can you help me to unsubscribe to your corporate newsletter?,"I've understood that you would like assistance in unsubscribing from our corporate newsletter. I apologize if you no longer wish to receive our updates and content. I'll personally ensure that your request is fulfilled promptly and efficiently. To proceed with the unsubscription process, could you please provide me with the email address you used to subscribe to our newsletter? This will allow me to locate your account and process your request accurately. Rest assured, your privacy is of utmost importance to us, and we will handle your information with the utmost care. Thank you for considering our newsletter, and I sincerely hope you find value in our future communications.",,,,,,
+LDA_FAQ_014,LDA,12,"I ordered some products, how to cancel purchase [ORDER_ID]?","I perceive that you need assistance with canceling your purchase with the order number [ORDER_ID]. We apologize for the inconvenience and are here to guide you through the cancellation process. Here are the steps to cancel your purchase:
+
+1. Sign into Your Account: Access our platform by logging in to your Online Company Portal Info.
+2. Navigate to Your Orders: Once logged in, go to the 'Online Order Interaction' or 'Online Order Interaction' section.
+3. Locate Your Purchase: Look for the purchase associated with the order number [ORDER_ID] and click on it.
+4. Initiate Cancellation: You should see an option labeled 'Online Order Interaction' or 'Online Order Interaction'. Please select this option.
+5. Provide Reason for Cancellation: The system may ask you to provide a reason for canceling your purchase. Please provide the necessary details as requested.
+6. Confirm Cancellation: Once you've indicated your reason, confirm the cancellation to initiate the process.
+
+If you encounter any difficulties or have further questions, our dedicated team is available during Customer Support Hours at [PHONE] or through the Live Chat on our website at [URL]. We understand the importance of your request and will do our best to assist you promptly.",,,,,,
+LDA_FAQ_015,LDA,12,what do I have to do to change an item of purchase [ORDER_ID]?,"I realized that you need to change an item in your purchase with the number [ORDER_ID]. To proceed with the modification, you can follow these steps:
+
+1. Go to your account dashboard on our website or app.
+2. Navigate to the ""My Orders"" or ""Order History"" section.
+3. Locate the purchase with the number [ORDER_ID].
+4. Click on the ""Modify"" or ""Edit"" option next to the item you wish to change.
+5. Follow the prompts to select a new item or make the desired modifications.
+6. Review the changes and confirm the update.
+
+If you encounter any difficulties or need further assistance during this process, please don't hesitate to reach out to our customer support team. We're here to help and ensure a smooth modification experience for you.",,,,,,
+LDA_FAQ_016,LDA,13,"I never use my Account Category account, could I cancel it?","Thank you for reaching out about canceling your Account Category account. We understand that you haven't been using it and we want to make sure you have the best experience possible with our services. Rest assured, we can assist you with canceling your Account Category account. Please provide us with some account details so that we can verify your identity and initiate the cancellation process. Additionally, if there's anything else we can help with or if you have any further questions, feel free to let us know. We're here to ensure a smooth transition for you.",,,,,,
+LDA_FAQ_017,LDA,13,"I want to open a Account Type account for my son, how can I do it?","That's great to hear that you want to open a Account Type account for your son! We have a simple and straightforward process to help you get started. To initiate the account opening, kindly provide your son's full name, date of birth, and email address. Additionally, please share your contact information and relationship to your son for verification purposes. Once we have these details, we'll guide you through the necessary steps to create the Account Type account and provide you with all the benefits and features it offers. Rest assured that we prioritize the security and privacy of our customers, so you can feel confident in entrusting your son's financial journey to us. How does that sound?",,,,,,
+LDA_FAQ_018,LDA,14,"I never use the standard account, how can I remove it?","Thank you for bringing up the issue regarding the removal of your standard account. I understand that you haven't utilized this account and would like to explore options for its removal. Our aim is to provide you with a seamless experience, and I'm here to guide you through the process. To remove your standard account, please follow these steps:
+
+1. Log in to your account on our website or mobile app.
+2. Navigate to the account settings or profile section.
+3. Look for the ""Close Account"" or ""Delete Account"" option.
+4. Click on the option and carefully read any warnings or instructions before proceeding.
+5. Confirm your decision by following the prompts.
+6. You may be asked to provide additional verification information to ensure the security of your account.
+7. Once confirmed, your standard account will be permanently removed from our system.
+
+Please note that this action is irreversible, and all associated data and privileges will be lost. If you have any concerns or require further assistance, please don't hesitate to let me know. I'm here to help ensure a smooth account removal process.",,,,,,
+LDA_FAQ_019,LDA,15,can you help me checking how soon can I expect my product?,"We understand your eagerness to receive your product and would be happy to provide you with an estimated delivery time. To assist you better, could you please provide us with the [ORDER_ID] or [TRACKING_ID]? With that information, we can give you a more accurate update on when you can expect your product. Thank you for your cooperation in this matter.",,,,,,
+LDA_FAQ_020,LDA,16,can I check what hours I can contact customer service?,"Happy to hear from you! I truly understand that you are looking to check the operating hours to contact our customer service team. Our dedicated team is available to assist you during Customer Support Hours. Please feel free to reach out to us at that time. If you have any other questions or concerns, I'm here to help. How else can I assist you today?",,,,,,
+LDA_FAQ_021,LDA,17,could ya help me solving an error with payments,"Certainly! We're here to assist you in resolving any errors you're experiencing with your payments. Let's work together to identify the root cause of the issue and find a solution that best meets your needs. In order to provide you with the most accurate guidance, could you please share specific details about the error you encountered? This will enable us to address your concerns promptly and ensure a smooth payment process moving forward. Thank you for reaching out to us, and we appreciate your patience as we work towards resolving this matter.",,,,,,
+LDA_FAQ_022,LDA,18,where to take aq quick look at the invoices from [PERSON]?,"For sure! I understand your need to quickly access the invoices from Salutation Client Last Name. To take a quick look at the invoices, you can log in to your account on our website and navigate to the ""Invoices"" or ""Billing"" section. Alternatively, you can reach out to our customer support team, and they will be more than happy to assist you with accessing the invoices you require. Let me know if there is anything else I can help you with!",,,,,,
+LDA_FAQ_023,LDA,19,where can I check my invoices from [PERSON]?,"Thank you for seeking assistance in locating your invoices from Salutation Client Last Name. To access your invoices, you can log in to your account on our website or app and navigate to the ""Billing"" or ""Invoices"" section. There, you will find a list of all your invoices, including the ones related to Salutation Smith. If you need any further guidance or encounter any difficulties, please don't hesitate to let me know. I'm here to help!",,,,,,
+LDA_FAQ_024,LDA,20,how can I switch to the Account Type account?,"I'll do my best! I understand your desire to switch to our Account Type account. Let me guide you through the process:
+
+1. Access Your Account: Begin by logging into our platform.
+2. Account Settings: Once inside, locate the 'Settings' or 'Profile' section.
+3. Account Type: Within these sections, you'll find an option called 'Account Change' or 'Upgrade Account'.
+4. Free Account Selection: Choose the 'Account Type' option from the available list.
+5. Confirm and Save: Follow the on-screen prompts to confirm your decision and save the changes.
+
+If you encounter any difficulties or have any additional questions, please don't hesitate to reach out. I'm here to ensure a smooth transition and assist with anything you need. Enjoy the benefits of our Account Type account!""",,,,,,
+LDA_FAQ_025,LDA,21,where do I check the early termination charge?,"To find information about the early termination charge, you can visit our website and navigate to the ""Terms and Conditions"" section. Alternatively, you can contact our customer service team for detailed information regarding the cancellation fees.",,,,,,
+LDA_FAQ_026,LDA,22,can I check in which situations can I request a refund?,"I'm on it! I completely understand your desire to know the situations in which you can request a refund. Here is a breakdown of the most common scenarios:
+
+1. **Product/Service Defect:** If the product or service you purchased has a defect or does not meet the stated specifications, you are typically eligible for a refund.
+2. **Cancellation within Grace Period:** If you change your mind and decide to cancel your purchase within the specified grace period, you should be able to receive a refund.
+3. **Unauthorized Charges:** If you discover any charges on your account that you did not authorize or recognize, we will promptly investigate and assist you in resolving the issue.
+4. **Event Cancellation:** If you have purchased tickets for an event that gets canceled and is not rescheduled, you would generally be eligible for a refund.
+5. **Duplicate Charges:** If you notice that you have been charged multiple times for the same item, please notify us immediately so that we can rectify the situation and arrange a refund.
+6. **Non-receipt of Goods:** If you have not received your ordered product within the specified delivery time frame, you may qualify for a refund.
+
+Please note that these are common situations, and each vendor or service provider may have slight variations in their refund policies. It's always recommended to review the specific terms and conditions or reach out directly to the vendor for a comprehensive understanding of their refund process.
+
+I hope this information clarifies the situations in which you can request a refund. If you have any further questions or concerns, please don't hesitate to let me know.",,,,,,
+LDA_FAQ_027,LDA,23,how could I obtain rebates of money?,"I appreciate your inquiry about obtaining rebates for your money. To assist you with this, I recommend reaching out to our customer support team. They have the necessary expertise to guide you through the process and provide specific instructions based on your situation. You can contact them during Customer Support Hours at [PHONE] or through the live chat on our website at [URL]. They will be more than happy to assist you in obtaining the rebates you are seeking.",,,,,,
+LDA_FAQ_028,LDA,23,"I am waiting for a refund of Currency Symbol[AMOUNT], has it been porocessed?","I understand your eagerness to know the status of your refund request for $[AMOUNT]. Rest assured, we prioritize timely processing of refunds for our valued customers like you. Let me quickly investigate the current status of your refund and provide you with accurate information. I appreciate your patience while I gather the necessary details.",,,,,,
+LDA_FAQ_029,LDA,24,can you help me speaking with a human agent ?,"Your reach-out is appreciated! I'm sensing that you need assistance in speaking with a human agent. Your desire for a personal connection is important to us. For a seamless experience, let me quickly redirect you to one of our knowledgeable representatives who will be able to assist you further. Please hold on for a moment while I connect you.",,,,,,
+LDA_FAQ_030,LDA,25,how can I check purchase [ORDER_ID] current status?,"Your input is valuable! I'm picking up that you would like assistance in checking the current status of your purchase with the purchase number [ORDER_ID]. To view the current status of your purchase, you can visit the 'Order Status' section on our website. This section will provide you with up-to-date information on the progress of your purchase, including estimated delivery dates and any tracking information available. If you have any other questions or concerns, please let me know. I'm here to help!",,,,,,
+LDA_FAQ_031,LDA,26,how to file a consumer claim against your company?,"I've realized you would like to know how to file a consumer claim against our company. We apologize if you had a negative experience, and we value your feedback. To file a consumer claim, we recommend reaching out to our dedicated customer support team who will guide you through the process and ensure that your concern is addressed promptly and effectively. You can reach our customer support representatives via phone, email, or live chat on our website. They will assist you in gathering all the necessary details and documentation to initiate the consumer claim process. Rest assured, we take all complaints seriously and are committed to resolving any issues you may have.",,,,,,
+LDA_FAQ_032,LDA,27,"I have to leave feedback for a product, can you help me?","Sure! I'm here to assist you in leaving feedback for our product. Your insights are invaluable and play a significant role in improving our offerings. Could you please provide me with some details about the product you would like to leave feedback for? Once I have the necessary information, I'll guide you through the process of leaving your feedback in the most efficient and convenient way possible.",,,,,,
 BT_FAQ_001,BERTopic_RAG_Gemini,1,I am waiting for a reimbursement of {{Refund Amount}} dollars,"To track the status of your reimbursement of {{Currency Symbol}}{{Refund Amount}}, please allow us a moment to check the system and gather the most up-to-date information for you. We are committed to helping you track your refund and ensuring your satisfaction.",,,,,,
 BT_FAQ_002,BERTopic_RAG_Gemini,0,I want help changing to the premium account,"To switch to the {{Account Category}} account, follow these steps:
 
