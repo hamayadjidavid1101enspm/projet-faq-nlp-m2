@@ -22,9 +22,9 @@
 ## 2. Démonstration en direct (2 minutes chrono)
 
 1. Ouvrir `streamlit run streamlit_app.py` (ou `scripts/app_test_lot_a.py`).
-2. **Onglet 1 (`Test en direct`)** : cliquer sur `Email bruité (EN)` puis `Analyser & comparer (LDA + BERTopic)` pour montrer simultanément la suppression RGPD (en-têtes/citations/PII à `0` fuite) et les réponses suggérées côte à côte par **LDA (`branche-DAVID`)** et **BERTopic + RAG (`branche-KENZO`)**.
-3. **Onglets 2 & 3 (`Résultats LDA` puis `Résultats BERTopic & RAG`)** : montrer la symétrie complète des deux volets (`K* = 28`, TF-IDF vs BoW d'un côté ; grille HDBSCAN `12` configs, fidélité RAG `0.894`, `39` fiches et UMAP 2D de l'autre).
-4. **Onglets 4 & 5 (`Comparaison LDA vs BERTopic` & `Notation humaine`)** : présenter les courbes `NMI/ARI/Couverture`, le comparateur concret par intention et vos résultats humains en aveugle (`32` fiches : `4.38/5` vs `4.23/5`, `0 %` hallucination).
+2. **Onglet 1 (`Test en direct`)** : cliquer sur `Email bruité (EN)` puis `Analyser (RGPD + LDA + BERTopic)` pour montrer simultanément la suppression RGPD (`0` fuite PII) et les réponses suggérées côte à côte par **LDA (David)** et **BERTopic + RAG (Kenzo)**.
+3. **Onglets 2 & 3 (`Résultats LDA` puis `Résultats BERTopic`)** : montrer la symétrie des deux volets (`K* = 28`, TF-IDF vs BoW d'un côté ; grille HDBSCAN `12` configs, fidélité `0.894`, `39` fiches et UMAP 2D de l'autre).
+4. **Onglets 4 & 5 (`Comparaison` & `Notation humaine`)** : présenter les courbes `NMI/ARI/Couverture`, le comparateur par intention et nos `32` fiches notées en aveugle (`4.38/5` vs `4.23/5`, `0 %` hallucination).
 
 ---
 

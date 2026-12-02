@@ -33,11 +33,11 @@ Pipeline collaboratif complet réunissant sur `main` les travaux de **David** (`
 │   ├── embedding.py                         # branche-KENZO : encodage all-mpnet-base-v2 + cache
 │   ├── topic_modeling.py                    # branche-KENZO : UMAP, grille HDBSCAN, BERTopic, NPMI
 │   └── rag.py                               # branche-KENZO : retrieval intra-topic, Gemini, règles
-├── streamlit_app.py                         # Point d'entrée racine unifié (délègue à scripts/app_test_lot_a.py)
+├── streamlit_app.py                         # Point d'entrée racine (délègue à scripts/app_test_lot_a.py)
 ├── scripts/
 │   ├── run_personne1.py                     # Exécution CLI du pipeline RGPD + LDA
-│   ├── bertopic_views.py                    # Moteur d'appariement & vues BERTopic + RAG Gemini
-│   ├── app_test_lot_a.py                    # Plateforme unifiée (Test live LDA+BERTopic, Résultats LDA/BERTopic, Comparaison, Notation)
+│   ├── bertopic_views.py                    # Vues & appariement BERTopic + RAG Gemini
+│   ├── app_test_lot_a.py                    # Application unifiée (Test direct, Résultats LDA/BERTopic, Comparaison, Notation)
 │   └── app_test_lot_b.py                    # Vue autonome BERTopic & RAG Gemini
 ├── data/processed/                          # Artefacts FAQ, grilles et courbes comparatives
 ├── notebooks/
@@ -81,7 +81,7 @@ Pipeline collaboratif complet réunissant sur `main` les travaux de **David** (`
 # 1. Vérifier les tests unitaires
 pytest -v
 
-# 2. Lancer la plateforme unifiée (6 onglets : Test en direct LDA+BERTopic, Résultats LDA, Résultats BERTopic & RAG, Comparaison, Notation humaine, Labo FR/CSV)
+# 2. Lancer notre application Streamlit (6 onglets : Test en direct, Résultats LDA, Résultats BERTopic, Comparaison, Notation humaine, Entraînement FR/CSV)
 streamlit run streamlit_app.py
 # (ou directement : streamlit run scripts/app_test_lot_a.py)
 

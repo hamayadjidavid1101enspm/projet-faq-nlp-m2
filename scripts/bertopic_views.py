@@ -121,10 +121,10 @@ def _try_load_local_mpnet():
 
 
 def get_bertopic_backend_label() -> tuple[str, bool]:
-    """Indique quel moteur d'appariement BERTopic est disponible sans bloquer le réseau."""
+    """Indique quel index de recherche BERTopic est utilisé en local."""
     if _try_load_local_mpnet() is not None:
-        return "all-mpnet-base-v2 (sémantique dense local)", True
-    return "TF-IDF hybride mots + sous-mots sur centroïdes BERTopic (hors-ligne)", False
+        return "all-mpnet-base-v2 (local)", True
+    return "TF-IDF sur nos 39 fiches BERTopic", False
 
 
 @st.cache_data(max_entries=2, show_spinner=False)
@@ -203,7 +203,7 @@ def match_query_to_bertopic_faq(
         w_sims = cosine_similarity(word_vec.transform([q_embed]), w_mat).ravel()
         c_sims = cosine_similarity(char_vec.transform([q_embed]), c_mat).ravel()
         sims = 0.80 * w_sims + 0.20 * c_sims
-        backend_lbl = "TF-IDF hybride (mots + sous-mots sur centroïdes BERTopic)"
+        backend_lbl = "TF-IDF sur nos 39 fiches BERTopic (mode local)"
         is_dense = False
 
     out = faq_df.copy()
@@ -416,7 +416,7 @@ def render_bertopic_single_match_panel(
         return
 
     badge_color = "green" if is_dense else "blue"
-    st.badge(f"Moteur actif : {backend_lbl}", icon=":material/memory:", color=badge_color)
+    st.badge(f"Recherche : {backend_lbl}", icon=":material/memory:", color=badge_color)
 
     best_row = bt_matches.iloc[0]
     best_score = float(best_row["similarite_bertopic"])
@@ -441,8 +441,8 @@ def render_bertopic_single_match_panel(
 
     if not is_dense:
         st.caption(
-            "Exécution hors-ligne rapide via TF-IDF hybride sur `(question + alternatives + c-TF-IDF)` ; "
-            "l'environnement Colab utilise `all-mpnet-base-v2` (94,0 % de couverture test à 0,50)."
+            "Sans GPU en local, la recherche compare la question aux 39 fiches et mots-clés c-TF-IDF que nous avons extraits ; "
+            "avec `all-mpnet-base-v2` sous Colab, nos fiches couvrent 94,0 % du jeu de test à 0,50."
         )
 
     for rank, (_, row) in enumerate(bt_matches.iterrows(), start=1):
@@ -510,25 +510,25 @@ def render_tab_bertopic(bt_arts: dict, palette: dict[str, str]) -> None:
         bs_txt = f"{cov_05['bien_servies_%'].iloc[0]} % bien servies" if not cov_05.empty else "80.4 % bien servies"
 
         k_cols = st.columns(4, gap="small")
-        k_cols[0].metric("Topics & FAQ (train)", f"{len(faq_df)} / 39", delta="50 sur corpus complet", delta_color="off", delta_arrow="off", border=True)
-        k_cols[1].metric("Intents couverts", f"{faq_df['intent_dominant'].nunique()} / 27", delta="NMI 0.889 · ARI 0.723", delta_color="off", delta_arrow="off", border=True)
-        k_cols[2].metric("Fidélité RAG moyenne", f"{mean_fid:.3f}", delta="39/39 validées · 0 repli", delta_color="off", delta_arrow="off", border=True)
-        k_cols[3].metric("Couverture test @ 0.50", cov_txt, delta=bs_txt, delta_color="off", delta_arrow="off", border=True)
+        k_cols[0].metric("Topics train", str(len(faq_df)), delta="50 corpus total", delta_color="off", delta_arrow="off", border=True)
+        k_cols[1].metric("Intentions", f"{faq_df['intent_dominant'].nunique()} / 27", delta="NMI 0.889 · ARI 0.72", delta_color="off", delta_arrow="off", border=True)
+        k_cols[2].metric("Fidélité sources", f"{mean_fid:.3f}", delta="39/39 · 0 repli", delta_color="off", delta_arrow="off", border=True)
+        k_cols[3].metric("Couverture @0.50", cov_txt, delta=bs_txt, delta_color="off", delta_arrow="off", border=True)
 
         c_l, c_r = st.columns(2, gap="medium")
         with c_l.container(border=True, height="stretch"):
-            st.subheader(":material/trending_up: Couverture & précision test (`4 820` tickets)")
+            st.subheader(":material/trending_up: Couverture et précision test (`4 820` tickets)")
             if not cov_df.empty:
                 st.altair_chart(build_bertopic_coverage_chart(cov_df, palette), width="stretch")
-                st.caption("Zone optimale entre `0.50` et `0.60` (`83.3 %` à `94.0 %` couvert pour `85.6 %` à `87.9 %` de précision).")
+                st.caption("Zone optimale retenue entre `0.50` et `0.60` (`83.3 %` à `94.0 %` couvert pour `85.6 %` à `87.9 %` de précision).")
 
         with c_r.container(border=True, height="stretch"):
-            st.subheader(":material/bar_chart: Principaux topics BERTopic (Top 12)")
+            st.subheader(":material/bar_chart: Nos 12 principaux topics BERTopic")
             st.altair_chart(build_bertopic_top_topics_chart(faq_df, palette, max_rows=12), width="stretch")
 
         c2_l, c2_r = st.columns(2, gap="medium")
         with c2_l.container(border=True, height="stretch"):
-            st.subheader(":material/verified: Ancrage RAG Gemini (`fidélité_max_cos`)")
+            st.subheader(":material/verified: Ancrage de nos 39 réponses synthétisées")
             st.altair_chart(build_rag_fidelity_chart(faq_df, palette), width="stretch")
             st.caption(
                 f"Fidélité cosinus aux 5 réponses sources : moyenne `{mean_fid:.3f}`, "
@@ -554,7 +554,7 @@ def render_tab_bertopic(bt_arts: dict, palette: dict[str, str]) -> None:
 
         if not grid_df.empty:
             with st.container(border=True):
-                st.subheader(":material/tune: Grille d'optimisation HDBSCAN (`12` configurations)")
+                st.subheader(":material/tune: Notre grille HDBSCAN (`12` configurations)")
                 g_c1, g_c2 = st.columns([1.15, 1], gap="medium")
                 with g_c1:
                     st.altair_chart(build_hdbscan_grid_chart(grid_df, palette), width="stretch")
@@ -671,17 +671,17 @@ def render_tab_bertopic(bt_arts: dict, palette: dict[str, str]) -> None:
             if not relecture_df.empty:
                 st.dataframe(relecture_df, hide_index=True, width="stretch")
         with c_a2.container(border=True, height="stretch"):
-            st.subheader(":material/security: Audit RGPD & placeholders sur `faq.csv`")
+            st.subheader(":material/security: Audit RGPD de nos fiches générées (`faq.csv`)")
             flagged = faq_df[faq_df["rgpd_status"] != "Propre"][
                 ["topic", "intent_dominant", "rgpd_status", "raw_num_count", "brace_ph_count"]
             ]
             st.metric(
-                "Fiches nécessitant normalisation éditoriale",
+                "Fiches à normaliser",
                 f"{len(flagged)} / {len(faq_df)}",
-                delta=f"{int((faq_df['raw_num_count'] > 0).sum())} numéros bruts (#37777)",
+                delta=f"{int((faq_df['raw_num_count'] > 0).sum())} numéros #37777",
                 delta_color="off",
                 delta_arrow="off",
                 border=True,
             )
             st.dataframe(flagged, hide_index=True, width="stretch")
-            st.caption("Justifie l'enchaînement du pipeline RGPD de `branche-DAVID` en amont de BERTopic + RAG.")
+            st.caption("Cet audit confirme l'intérêt d'enchaîner notre prétraitement RGPD (`branche-DAVID`) en amont de BERTopic.")
