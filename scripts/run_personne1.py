@@ -1,4 +1,4 @@
-"""Script CLI bout-en-bout pour le Lot A (Personne 1) :
+"""Script CLI bout-en-bout pour branche-DAVID (Prétraitement RGPD & Clustering LDA) :
 1. Chargement Bitext + échantillon Enron (ou fixture démo hors-ligne)
 2. Nettoyage structurel + Anonymisation Regex & NER + Audit PII
 3. Split reproductible Train / Test (seed=42) + export du corpus commun
@@ -54,7 +54,7 @@ from src.preprocessing import EmailTicketPreprocessor, audit_residual_pii  # noq
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Exécution complète du Lot A (Personne 1).")
+    parser = argparse.ArgumentParser(description="Exécution complète du pipeline RGPD & LDA (branche-DAVID).")
     parser.add_argument(
         "--mode",
         choices=["full", "demo"],
@@ -263,7 +263,7 @@ def main() -> None:
     )
     pyldavis_ok = best_pipe.save_pyldavis_html(paths.lda_outputs / "lda_pyldavis.html")
 
-    print("\n--- Résumé Lot A (Personne 1) ---")
+    print("\n--- Résumé pipeline RGPD & LDA (branche-DAVID) ---")
     print(f"Corpus anonymisé : {paths.processed / CORPUS_PARQUET_NAME} ({len(corpus_df)} lignes)")
     print(f"Fuites PII résiduelles : {corpus_residual['total_residual_pii_hits']}")
     print(f"K* = {best_k} | NPMI = {metrics['mean_npmi']:.4f} | Silhouette = {metrics['silhouette_tfidf_cosine']}")

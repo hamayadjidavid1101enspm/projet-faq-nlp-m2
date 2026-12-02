@@ -1,4 +1,4 @@
-"""Module d'évaluation partagé (Personne 1 & Personne 2) :
+"""Module d'évaluation partagé (branche-DAVID & branche-KENZO) :
 cohérence NPMI, score de Silhouette, couverture FAQ sur jeu de test et grille humaine.
 """
 
@@ -116,7 +116,7 @@ def compute_npmi(
 ) -> dict[str, Any]:
     """Calcule la cohérence c_npmi sur un corpus tokenisé commun (Gensim ou fallback NumPy).
 
-    Paramètres identiques requis entre LDA (Personne 1) et BERTopic (Personne 2)
+    Paramètres identiques requis entre LDA (branche-DAVID) et BERTopic (branche-KENZO)
     pour garantir une comparaison scientifiquement équitable.
     """
     vocab = {tok for doc in tokenized_texts for tok in doc}

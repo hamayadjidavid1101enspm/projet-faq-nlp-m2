@@ -371,7 +371,7 @@ def render_sidebar(metrics: dict, faq_count: int) -> tuple[float, int]:
 
         st.badge("Hors-ligne · 0 Mo réseau", icon=":material/verified_user:", color="green")
         has_unified = (PROCESSED_DIR / "faq.csv").exists()
-        branch_label = "main (LDA + BERTopic/RAG)" if has_unified else "personne-1 (LDA)"
+        branch_label = "main (LDA + BERTopic/RAG)" if has_unified else "branche-DAVID (LDA)"
         st.caption(f"Branche : `{branch_label}` · Modèles chargés depuis les artefacts exécutés.")
         return float(faq_threshold), int(top_k_faq)
 
@@ -1099,7 +1099,7 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
 
     st.markdown(
         "Comparaison directe sur **Bitext Customer Support** (`27` intentions, `SEED = 42`) entre l'approche classique "
-        "(**LDA**, `personne-1`) et l'approche moderne (**BERTopic + RAG Gemini**, `personne-2`)."
+        "(**LDA**, `branche-DAVID`) et l'approche moderne (**BERTopic + RAG Gemini**, `branche-KENZO`)."
     )
 
     ext = lda_metrics.get("external_metrics", {})
@@ -1160,13 +1160,13 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
                 bt_sub = faq_p2_df[faq_p2_df["intent_dominant"] == sel_intent]
                 col_a, col_b = st.columns(2, gap="medium")
                 with col_a.container(border=True, height="stretch"):
-                    st.badge("LDA · personne-1 (extractif)", color="blue")
+                    st.badge("LDA · branche-DAVID (extractif)", color="blue")
                     for _, r in lda_sub.iterrows():
                         st.markdown(f"**{r['faq_id']}** · Cluster `{r['cluster_id']}` · Prob. `{r['topic_prob']:.3f}`")
                         st.write(r["representative_question"])
                     st.caption("Réponse : ticket historique associé sans génération LLM (0 hallucination, mais bruit lexical éventuel).")
                 with col_b.container(border=True, height="stretch"):
-                    st.badge("BERTopic + RAG Gemini · personne-2", color="green")
+                    st.badge("BERTopic + RAG Gemini · branche-KENZO", color="green")
                     r_bt = bt_sub.iloc[0]
                     st.markdown(
                         f"**Topic {int(r_bt['topic'])}** · Méthode `{r_bt['method']}` · Fidélité `{r_bt['fidélité_max_cos']:.3f}`"
@@ -1395,9 +1395,9 @@ def render_tab_human_eval() -> None:
             st.info(str(row["faq_question"]))
             st.markdown("**Réponse associée**")
             resp_txt = str(row["generated_response"])
-            if resp_txt.startswith("[À associer"):
-                st.warning(resp_txt)
-                st.caption("Astuce : notez la pertinence/clarté de la question ou collez la réponse Bitext dans le mode Tableau si souhaité.")
+            if resp_txt.startswith("Réponse historique Bitext") or resp_txt.startswith("[À associer"):
+                st.info(resp_txt, icon=":material/history:")
+                st.caption("Évaluez la pertinence et la clarté de la question, ou complétez la réponse complète dans le mode Tableau.")
             else:
                 st.write(resp_txt)
 

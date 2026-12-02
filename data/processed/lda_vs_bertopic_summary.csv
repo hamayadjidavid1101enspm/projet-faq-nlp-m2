@@ -1,7 +1,7 @@
 Méthode,Corpus,Clusters,Bruit (%),NPMI (c_npmi),Silhouette,Espace Silhouette,NMI,ARI,Homogénéité,Complétude,Intents couverts (/27),FAQ générées
-"LDA TF-IDF (K*=28, Personne 1)",21 266 train,28,0.0,-0.0957,0.1298,TF-IDF cosinus,0.7018,0.4871,0.6954,0.7084,22.0,32.0
-"LDA BoW (K=28, Personne 1)",21 266 train,28,0.0,-0.0932,0.1446,BoW / TF-IDF cosinus,,,,,,
-"TF-IDF + SVD + KMeans (k=27, Baseline P2)",24 096 uniques,27,0.0,,0.175,SVD / TF-IDF,0.74,0.555,0.736,0.743,,
-"BERTopic (K=50 corpus complet, Personne 2)",24 096 uniques,50,4.7,,0.693,UMAP 5D,0.867,0.664,0.936,0.808,,
-"BERTopic (K=39 train, avec bruit -1, Personne 2)",19 276 train,39,6.5,0.001,0.731,UMAP 5D,0.889,0.723,0.929,0.852,26.0,39.0
-"BERTopic (K=39 train, bruit réaffecté, Personne 2)",19 276 train,39,0.0,0.001,0.677,UMAP 5D,0.885,0.705,0.92,0.852,26.0,39.0
+"LDA TF-IDF (K*=28, branche-DAVID)",21 266 train,28,0.0,-0.0957,0.1298,TF-IDF cosinus,0.7018,0.4871,0.6954,0.7084,22.0,32.0
+"LDA BoW (K=28, branche-DAVID)",21 266 train,28,0.0,-0.0932,0.1446,BoW / TF-IDF cosinus,,,,,,
+"TF-IDF + SVD + KMeans (k=27, Baseline)",24 096 uniques,27,0.0,,0.175,SVD / TF-IDF,0.74,0.555,0.736,0.743,,
+"BERTopic (K=50 corpus complet, branche-KENZO)",24 096 uniques,50,4.7,,0.693,UMAP 5D,0.867,0.664,0.936,0.808,,
+"BERTopic (K=39 train, avec bruit -1, branche-KENZO)",19 276 train,39,6.5,0.001,0.731,UMAP 5D,0.889,0.723,0.929,0.852,26.0,39.0
+"BERTopic (K=39 train, bruit réaffecté, branche-KENZO)",19 276 train,39,0.0,0.001,0.677,UMAP 5D,0.885,0.705,0.92,0.852,26.0,39.0
