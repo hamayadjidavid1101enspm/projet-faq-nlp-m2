@@ -13,7 +13,8 @@ Pipeline collaboratif complet réunissant sur `main` les travaux de **David** (`
 ```text
 .
 ├── README.md
-├── requirements.txt
+├── requirements.txt                         # Dépendances légères (déploiement Streamlit Cloud)
+├── requirements-colab.txt                   # Dépendances complètes entraînement Google Colab (torch, BERTopic, spaCy, gensim)
 ├── .env.example
 ├── .streamlit/
 │   └── config.toml                          # Charte graphique unifiée des apps Streamlit
