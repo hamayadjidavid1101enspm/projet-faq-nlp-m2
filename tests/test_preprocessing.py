@@ -15,6 +15,7 @@ from src.preprocessing import (
     anonymize_with_regex,
     audit_residual_pii,
     clean_email_structure,
+    detect_text_language,
 )
 
 
@@ -215,3 +216,10 @@ def test_silence_unauthenticated_hf_warnings_without_token(monkeypatch):
     monkeypatch.delenv("HF_HUB_VERBOSITY", raising=False)
     _silence_unauthenticated_hf_warnings()
     assert logging.getLogger("huggingface_hub.utils._http").level == logging.ERROR
+
+
+def test_detect_text_language_english_and_french():
+    assert detect_text_language("Hello John, I ordered item #ORD-784512 and need my refund.") == "en"
+    assert detect_text_language("Bonjour Marc, comment télécharger ma facture et changer mon adresse ?") == "fr"
+    assert detect_text_language("Je veux annuler ma commande") == "fr"
+    assert detect_text_language("") == "en"

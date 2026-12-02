@@ -53,6 +53,7 @@ from src.preprocessing import (  # noqa: E402
     EmailTicketPreprocessor,
     FRENCH_STOP_WORDS,
     audit_residual_pii,
+    detect_text_language,
 )
 from src.preprocessing_p2 import clean_text as bt_clean_text, embed_text as bt_embed_text  # noqa: E402
 from src.rag import load_api_env  # noqa: E402
@@ -517,25 +518,23 @@ def render_tab_single(
                 selection_mode="single",
             )
             if preset_choice and preset_choice != st.session_state.get("last_preset"):
-                preset_lang, preset_txt = QUICK_EXAMPLES[preset_choice]
+                _, preset_txt = QUICK_EXAMPLES[preset_choice]
                 st.session_state["last_preset"] = preset_choice
-                st.session_state["single_lang"] = preset_lang
                 st.session_state["single_text"] = preset_txt
 
             if "single_text" not in st.session_state:
-                st.session_state["single_lang"] = "Anglais (EN)"
+                st.session_state["single_lang"] = "Auto"
                 st.session_state["single_text"] = QUICK_EXAMPLES["Email bruité (EN)"][1]
 
         with col_lg:
             lang_label = (
                 st.segmented_control(
-                    "Langue d'analyse",
-                    ["Anglais (EN)", "Français (FR)"],
+                    "Langue du prétraitement",
+                    ["Auto", "EN", "FR"],
                     key="single_lang",
                 )
-                or "Anglais (EN)"
+                or "Auto"
             )
-        lang_code = "fr" if lang_label == "Français (FR)" else "en"
 
         with st.form("single_test_form", border=False):
             user_text = st.text_area(
@@ -555,8 +554,27 @@ def render_tab_single(
                     icon=":material/play_arrow:",
                 )
 
+    with st.expander("Guide rapide : fonctionnement des modèles, langue et seuils", icon=":material/help:"):
+        st.markdown(
+            "- **Même pipeline pour email long ou question courte :** notre module `EmailTicketPreprocessor` retire d'abord "
+            "les en-têtes, citations, signatures et PII pour extraire le cœur de la demande ; ensuite **LDA** et **BERTopic** "
+            "cherchent la meilleure fiche FAQ.\n"
+            "- **Langue (`Auto` recommandé) :** détecte automatiquement EN/FR pour appliquer les bons stopwords. Attention : "
+            "nos FAQ Bitext (`32` LDA et `39` BERTopic) étant entraînées en anglais, un texte français aura une bonne anonymisation RGPD "
+            "mais un faible score sur la FAQ anglaise (utilisez **`Entraînement FR/CSV`** pour entraîner un modèle en français).\n"
+            "- **Réglage des seuils :** baisser un seuil accepte plus de réponses (plus de couverture, moins strict) ; "
+            "le monter renvoie plus de cas douteux vers un conseiller (`0.30` LDA et `0.25` BERTopic local / `0.50` sous Colab `mpnet`)."
+        )
+
     if not (user_text.strip() and (run_single or "last_single_tested" not in st.session_state)):
         return
+
+    if lang_label == "FR":
+        lang_code = "fr"
+    elif lang_label == "EN":
+        lang_code = "en"
+    else:
+        lang_code = detect_text_language(user_text)
 
     st.session_state["last_single_tested"] = True
     prep = EmailTicketPreprocessor(
@@ -577,10 +595,13 @@ def render_tab_single(
         st.subheader(":material/enhanced_encryption: Notre chaîne de nettoyage & audit RGPD")
         c_rg_left, c_rg_right = st.columns([1.2, 1], gap="medium")
         with c_rg_left:
-            if residual["total_residual_pii_hits"] == 0:
-                st.badge("0 fuite PII (notre pipeline RGPD)", icon=":material/check_circle:", color="green")
-            else:
-                st.badge(f"Fuite résiduelle : {residual['by_column']}", icon=":material/warning:", color="red")
+            with st.container(horizontal=True):
+                if residual["total_residual_pii_hits"] == 0:
+                    st.badge("0 fuite PII (notre pipeline RGPD)", icon=":material/check_circle:", color="green")
+                else:
+                    st.badge(f"Fuite résiduelle : {residual['by_column']}", icon=":material/warning:", color="red")
+                lang_badge = f"Langue : {'FR' if lang_code == 'fr' else 'EN'} ({'auto' if lang_label == 'Auto' else 'manuelle'})"
+                st.badge(lang_badge, icon=":material/translate:", color="blue")
 
             with st.container(horizontal=True):
                 st.metric(
@@ -612,7 +633,9 @@ def render_tab_single(
             with st.expander("Comparer avec le prétraitement `preprocessing_p2` seul"):
                 st.caption(f"`clean_instruction` (Regex seule) : `{bt_c_txt}`")
                 st.caption(
-                    f"Backend NER actif : `{clean_metrics.ner_backend}` · Stopwords : `{lang_code.upper()}`."
+                    f"Langue utilisée : `{'Français (FR)' if lang_code == 'fr' else 'Anglais (EN)'}` "
+                    f"({'auto-détectée' if lang_label == 'Auto' else 'forcée'}) · "
+                    f"Backend NER : `{clean_metrics.ner_backend}`."
                 )
 
     # Bloc 2 : Réponses FAQ côte à côte en direct (LDA vs BERTopic + RAG)

@@ -739,3 +739,26 @@ def audit_residual_pii(df: pd.DataFrame, text_columns: tuple[str, ...] = ("quest
         "total_residual_pii_hits": total_leaks,
         "by_column": leaks,
     }
+
+
+def detect_text_language(text: str) -> str:
+    """Détecte si un email ou une question est rédigé en français (`'fr'`) ou en anglais (`'en'`)."""
+    low = str(text or "").lower()
+    if not low.strip():
+        return "en"
+    accent_hits = sum(ch in "éèêëàâäîïôöùûüç" for ch in low)
+    tokens = set(re.findall(r"[a-zà-öø-ÿ]+", low))
+    fr_markers = tokens & (
+        FRENCH_STOP_WORDS
+        | {
+            "bonjour", "bonsoir", "merci", "cordialement", "facture", "commande",
+            "livraison", "remboursement", "adresse", "colis", "compte", "paiement",
+        }
+    )
+    en_markers = tokens & {
+        "the", "and", "to", "my", "your", "can", "you", "how", "what", "is", "are",
+        "order", "invoice", "refund", "delivery", "shipping", "hello", "regards", "please",
+    }
+    fr_score = len(fr_markers) + (2 if accent_hits >= 1 else 0)
+    en_score = len(en_markers)
+    return "fr" if fr_score > en_score else "en"
