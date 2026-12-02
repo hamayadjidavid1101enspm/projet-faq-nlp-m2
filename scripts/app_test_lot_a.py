@@ -1,9 +1,11 @@
-"""Banc de test interactif local (0 Mo réseau) — Anonymisation RGPD & Clustering LDA.
+"""Interface interactive locale (0 Mo réseau) — Anonymisation RGPD & Clustering LDA.
 
-Permet à l'utilisateur de tester lui-même :
-1. Le nettoyage et l'anonymisation RGPD sur n'importe quel email ou question (anglais ou français).
-2. Le matching contre les 32 FAQ et 28 clusters réels extraits du Notebook 02.
-3. L'entraînement et la prédiction LDA complets sur un corpus français ou un fichier CSV personnel.
+Permet de tester interactivement :
+1. Le nettoyage et l'anonymisation RGPD sur un email ou une question (EN ou FR),
+   ainsi que la correspondance avec les 32 FAQ réelles extraites du Notebook 02.
+2. L'entraînement complet du pipeline (EmailTicketPreprocessor -> LDAClusterPipeline -> FAQ)
+   sur un mini-corpus français de 24 tickets ou un fichier CSV personnalisé.
+3. Les résultats complets et graphiques interactifs issus des Notebooks 01 et 02.
 
 Lancement :
     streamlit run scripts/app_test_lot_a.py
@@ -18,6 +20,7 @@ import re
 import sys
 from pathlib import Path
 
+import altair as alt
 import nbformat
 import numpy as np
 import pandas as pd
@@ -41,6 +44,12 @@ from src.preprocessing import (  # noqa: E402
 
 NB01_PATH = PROJECT_ROOT / "notebooks" / "01_personne1_preprocessing_eda.ipynb"
 NB02_PATH = PROJECT_ROOT / "notebooks" / "02_personne1_lda_clustering.ipynb"
+
+def get_chart_palette() -> dict[str, str]:
+    """Retourne une palette graphique sobre adaptée au mode clair ou sombre actif."""
+    if getattr(st.context.theme, "type", "light") == "dark":
+        return {"primary": "#60A5FA", "secondary": "#34D399", "highlight": "#FBBF24"}
+    return {"primary": "#1E3A5F", "secondary": "#0F766E", "highlight": "#B45309"}
 
 QUICK_EXAMPLES: dict[str, tuple[str, str]] = {
     "Email bruité (EN)": (
@@ -138,25 +147,29 @@ def load_real_lot_a_artifacts() -> dict:
             img_b64 = o.get("data", {}).get("image/png")
             if img_b64:
                 b64_str = "".join(img_b64) if isinstance(img_b64, list) else img_b64
-                data["images"]["EDA Corpus Bitext (Notebook 01)"] = base64.b64decode(b64_str)
+                data["images"]["EDA corpus Bitext (Notebook 01)"] = base64.b64decode(b64_str)
 
     if NB02_PATH.exists():
         nb2 = nbformat.reads(NB02_PATH.read_text(encoding="utf-8"), as_version=4)
 
-        # Sweep K + 2 graphiques (Cellule 5)
         img_idx_c5 = 0
-        c5_titles = ["Optimisation de K (NPMI / Silhouette / Perplexité)", "Comparaison TF-IDF vs Bag-of-Words"]
+        c5_titles = [
+            "Optimisation de K (NPMI / Silhouette / Perplexité)",
+            "Comparaison TF-IDF vs Bag-of-Words",
+        ]
         for o in nb2.cells[5].get("outputs", []):
             html = o.get("data", {}).get("text/html")
-            if html and "<table" in "".join(html):
-                data["sweep_df"] = pd.read_html(io.StringIO("".join(html)))[0]
+            if html and "<table" in "".join(html) and data["sweep_df"].empty:
+                df_sweep = pd.read_html(io.StringIO("".join(html)))[0]
+                if "Unnamed: 0" in df_sweep.columns:
+                    df_sweep = df_sweep.drop(columns=["Unnamed: 0"])
+                data["sweep_df"] = df_sweep
             img_b64 = o.get("data", {}).get("image/png")
             if img_b64 and img_idx_c5 < len(c5_titles):
                 b64_str = "".join(img_b64) if isinstance(img_b64, list) else img_b64
                 data["images"][c5_titles[img_idx_c5]] = base64.b64decode(b64_str)
                 img_idx_c5 += 1
 
-        # Métriques JSON (Cellule 7)
         for o in nb2.cells[7].get("outputs", []):
             if o.get("output_type") == "stream":
                 try:
@@ -164,9 +177,8 @@ def load_real_lot_a_artifacts() -> dict:
                 except json.JSONDecodeError:
                     pass
 
-        # Tableau des 28 thèmes + 2 graphiques (Cellule 9)
         img_idx_c9 = 0
-        c9_titles = ["Top mots-clés par thème LDA", "Heatmap Clusters LDA vs Catégories"]
+        c9_titles = ["Top mots-clés par thème LDA", "Heatmap clusters vs catégories"]
         for o in nb2.cells[9].get("outputs", []):
             html = o.get("data", {}).get("text/html")
             if html and "<table" in "".join(html) and data["topic_summary_df"].empty:
@@ -180,7 +192,6 @@ def load_real_lot_a_artifacts() -> dict:
                 data["images"][c9_titles[img_idx_c9]] = base64.b64decode(b64_str)
                 img_idx_c9 += 1
 
-        # 32 questions FAQ (Cellule 13 stdout)
         faq_rows = []
         pattern = re.compile(r"^\s*-\s*\[(LDA_FAQ_\d+)\s*\|\s*Cluster\s*(\d+)\s*\|\s*p=([0-9.]+)\]\s*(.+)$")
         for o in nb2.cells[13].get("outputs", []):
@@ -198,7 +209,11 @@ def load_real_lot_a_artifacts() -> dict:
                         )
         faq_df = pd.DataFrame(faq_rows)
         if not faq_df.empty and not data["topic_summary_df"].empty:
-            meta_cols = [c for c in ("cluster_id", "dominant_category", "dominant_intent", "top_keywords") if c in data["topic_summary_df"].columns]
+            meta_cols = [
+                c
+                for c in ("cluster_id", "dominant_category", "dominant_intent", "top_keywords")
+                if c in data["topic_summary_df"].columns
+            ]
             faq_df = faq_df.merge(data["topic_summary_df"][meta_cols], on="cluster_id", how="left")
         data["faq_df"] = faq_df
 
@@ -229,48 +244,209 @@ def match_user_query_to_faq(
     return out.sort_values("similarite_cosinus", ascending=False).head(top_k).reset_index(drop=True)
 
 
-def main() -> None:
-    st.set_page_config(
-        page_title="Test Interactif — RGPD & LDA",
-        page_icon="🧪",
-        layout="wide",
+def build_sweep_altair_chart(sweep_df: pd.DataFrame, optimal_k: int = 28) -> alt.Chart:
+    """Construit un graphique Altair épuré pour le choix de K* (score composite et silhouette)."""
+    palette = get_chart_palette()
+    melted = sweep_df.melt(
+        id_vars=["k"],
+        value_vars=["composite_score", "silhouette_tfidf_cosine"],
+        var_name="metric",
+        value_name="value",
+    )
+    label_map = {
+        "composite_score": "Score composite",
+        "silhouette_tfidf_cosine": "Silhouette TF-IDF",
+    }
+    melted["Indicateur"] = melted["metric"].map(label_map)
+
+    lines = (
+        alt.Chart(melted)
+        .mark_line(point=alt.OverlayMarkDef(filled=True, size=65), strokeWidth=2.4)
+        .encode(
+            x=alt.X("k:Q", title="Nombre de thèmes (K)", axis=alt.Axis(values=sweep_df["k"].tolist())),
+            y=alt.Y("value:Q", title="Score", scale=alt.Scale(zero=True), axis=alt.Axis(labelPadding=6)),
+            color=alt.Color(
+                "Indicateur:N",
+                scale=alt.Scale(range=[palette["primary"], palette["secondary"]]),
+                legend=alt.Legend(orient="top", title=None, labelLimit=240),
+            ),
+            tooltip=[
+                alt.Tooltip("k:Q", title="K"),
+                alt.Tooltip("Indicateur:N", title="Métrique"),
+                alt.Tooltip("value:Q", title="Valeur", format=".4f"),
+            ],
+        )
     )
 
-    artifacts = load_real_lot_a_artifacts()
-    metrics = artifacts.get("metrics", {})
-    faq_df = artifacts.get("faq_df", pd.DataFrame())
-    topics_df = artifacts.get("topic_summary_df", pd.DataFrame())
+    opt_df = sweep_df[sweep_df["k"] == optimal_k].copy()
+    if opt_df.empty:
+        return lines.properties(height=280)
 
-    st.title("🧪 Banc de Test Interactif — Anonymisation RGPD & LDA")
-    st.caption(
-        "Exécution 100 % locale hors-ligne (0 Mo réseau) · Basée sur vos modules `src/preprocessing.py` & `src/lda_pipeline.py`."
+    opt_df["tag"] = f"K* = {optimal_k}"
+    highlight_pt = (
+        alt.Chart(opt_df)
+        .mark_point(filled=True, size=150, shape="diamond", color=palette["highlight"])
+        .encode(
+            x="k:Q",
+            y="composite_score:Q",
+            tooltip=[
+                alt.Tooltip("k:Q", title="K optimal"),
+                alt.Tooltip("composite_score:Q", title="Score composite", format=".4f"),
+            ],
+        )
+    )
+    highlight_lbl = (
+        alt.Chart(opt_df)
+        .mark_text(align="left", dx=8, dy=-8, fontWeight="bold", color=palette["highlight"])
+        .encode(x="k:Q", y="composite_score:Q", text="tag:N")
+    )
+    return (lines + highlight_pt + highlight_lbl).properties(
+        height=280,
+        padding={"left": 12, "right": 10, "top": 6, "bottom": 6},
     )
 
-    with st.container(horizontal=True):
-        st.metric("Corpus train Bitext", f"{metrics.get('n_documents', 21266):,}".replace(",", " "), border=True)
-        st.metric("Thèmes optimaux K*", str(metrics.get("n_topics", 28)), border=True)
-        st.metric("NPMI@10 (TF-IDF)", f"{metrics.get('mean_npmi', -0.0957):.4f}", border=True)
-        st.metric("Pureté clusters", f"{metrics.get('external_metrics', {}).get('purity', 0.6060):.4f}", border=True)
-        st.metric("FAQ extraites", str(len(faq_df) if not faq_df.empty else 32), border=True)
 
-    st.space("small")
+def build_topic_bar_chart(topics_df: pd.DataFrame, max_rows: int = 12) -> alt.Chart:
+    """Construit un diagramme en barres horizontales des thèmes dominants."""
+    palette = get_chart_palette()
+    plot_df = topics_df.copy().sort_values("doc_count", ascending=False).head(max_rows)
+    plot_df["cluster_label"] = "C" + plot_df["cluster_id"].astype(str)
+    if "dominant_intent" in plot_df.columns:
+        plot_df["cluster_label"] = plot_df["cluster_label"] + " · " + plot_df["dominant_intent"].astype(str)
 
-    tab_single, tab_corpus, tab_results = st.tabs(
-        [
-            "✉️ Tester un email / une question (EN ou FR)",
-            "🇫🇷 Tester le pipeline complet en Français ou sur CSV",
-            "📊 Résultats réels — RGPD & LDA (Notebook 02)",
-        ],
-        on_change="rerun",
+    tooltips = [
+        alt.Tooltip("cluster_id:Q", title="Cluster"),
+        alt.Tooltip("doc_count:Q", title="Documents"),
+    ]
+    for col, label, fmt in (
+        ("share_pct", "Part (%)", ".2f"),
+        ("topic_npmi", "NPMI", ".4f"),
+        ("top_keywords", "Mots-clés", None),
+    ):
+        if col in plot_df.columns:
+            tooltips.append(alt.Tooltip(f"{col}:{'Q' if fmt else 'N'}", title=label, **({"format": fmt} if fmt else {})))
+
+    return (
+        alt.Chart(plot_df)
+        .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color=palette["primary"])
+        .encode(
+            x=alt.X("doc_count:Q", title="Nombre de tickets"),
+            y=alt.Y("cluster_label:N", sort="-x", title=None, axis=alt.Axis(labelLimit=240)),
+            tooltip=tooltips,
+        )
+        .properties(height=max(220, len(plot_df) * 24))
     )
 
-    # --- ONGLET 1 : TEST UNITAIRE PAR L'UTILISATEUR ---
-    if tab_single.open:
-        with tab_single:
-            st.markdown("Saisissez **votre propre email ou question client** ci-dessous pour vérifier le nettoyage RGPD et le matching FAQ.")
 
+def render_sidebar(metrics: dict, faq_count: int) -> tuple[float, int]:
+    """Affiche la barre latérale avec paramètres globaux et synthèse pipeline."""
+    with st.sidebar:
+        st.markdown("### :material/tune: Paramètres & contexte")
+        st.caption("Pipeline RGPD & Clustering LDA (`SEED = 42`).")
+
+        faq_threshold = st.slider(
+            "Seuil de couverture FAQ",
+            min_value=0.10,
+            max_value=0.60,
+            value=0.30,
+            step=0.05,
+            help="Seuil de similarité cosinus TF-IDF minimal pour considérer une requête couverte.",
+        )
+        top_k_faq = st.slider(
+            "Suggestions FAQ affichées",
+            min_value=1,
+            max_value=5,
+            value=3,
+        )
+
+        with st.container(border=True):
+            st.markdown("**:material/account_tree: Chaîne de traitement**")
+            st.caption("1. Nettoyage structurel emails & anonymisation PII")
+            st.caption("2. Normalisation lexicale (`question_lda`)")
+            st.caption(f"3. LDA (`K* = {metrics.get('n_topics', 28)}`) & extraction de {faq_count} FAQ")
+
+        st.badge("Hors-ligne · 0 Mo réseau", icon=":material/verified_user:", color="green")
+        st.caption("Branche : `personne-1` · Modèles chargés depuis les notebooks exécutés.")
+        return float(faq_threshold), int(top_k_faq)
+
+
+def render_kpi_strip(metrics: dict, faq_count: int) -> None:
+    """Affiche les 5 KPI principaux alignés sur une seule rangée homogène."""
+    purity = metrics.get("external_metrics", {}).get("purity", 0.6060)
+    nmi = metrics.get("external_metrics", {}).get("nmi", 0.7018)
+    cols = st.columns(5, gap="small")
+
+    cols[0].metric(
+        "Corpus train",
+        f"{metrics.get('n_documents', 21266):,}".replace(",", " "),
+        delta="5 320 test (20 %)",
+        delta_color="off",
+        delta_arrow="off",
+        border=True,
+    )
+    cols[1].metric(
+        "Thèmes optimaux K*",
+        str(metrics.get("n_topics", 28)),
+        delta=f"{metrics.get('n_active_clusters', 28)}/{metrics.get('n_topics', 28)} actifs",
+        delta_color="off",
+        delta_arrow="off",
+        border=True,
+    )
+    cols[2].metric(
+        "NPMI@10 (TF-IDF)",
+        f"{metrics.get('mean_npmi', -0.0957):.4f}",
+        delta=f"BoW : {metrics.get('bow_comparison_same_k', {}).get('mean_npmi_top5', 0.1015):.4f}",
+        delta_color="off",
+        delta_arrow="off",
+        border=True,
+    )
+    cols[3].metric(
+        "Pureté clusters",
+        f"{purity:.4f}",
+        delta=f"NMI : {nmi:.4f}",
+        delta_color="off",
+        delta_arrow="off",
+        border=True,
+    )
+    cols[4].metric(
+        "FAQ extraites",
+        str(faq_count),
+        delta="24,08 % @0.30",
+        delta_color="off",
+        delta_arrow="off",
+        border=True,
+    )
+
+
+def render_pii_breakdown(metrics_dict: dict) -> None:
+    """Affiche un tableau synthétique des entités PII détectées si au moins une occurrence existe."""
+    rows = []
+    for source, mapping in (("Regex", metrics_dict.get("regex_counts", {})), ("NER", metrics_dict.get("ner_counts", {}))):
+        for label, count in mapping.items():
+            if count > 0:
+                rows.append({"Détecteur": source, "Type PII": label, "Occurrences": int(count)})
+    if rows:
+        with st.expander("Détail des données personnelles masquées", icon=":material/list_alt:"):
+            st.dataframe(
+                pd.DataFrame(rows),
+                hide_index=True,
+                width="stretch",
+                column_config={"Occurrences": st.column_config.NumberColumn(format="%d")},
+            )
+
+
+def render_tab_single(faq_df: pd.DataFrame, faq_threshold: float, top_k_faq: int) -> None:
+    """Onglet 1 : Audit RGPD unitaire et correspondance contre les 32 FAQ du Notebook 02."""
+    st.markdown(
+        "Testez un **email brut ou une question support** pour observer le masquage RGPD "
+        "et identifier les questions FAQ les plus proches."
+    )
+
+    with st.container(border=True):
+        col_ex, col_lg = st.columns([2, 1], vertical_alignment="bottom")
+        with col_ex:
             preset_choice = st.pills(
-                "Exemples rapides à charger",
+                "Exemples rapides",
                 list(QUICK_EXAMPLES.keys()),
                 selection_mode="single",
             )
@@ -284,266 +460,554 @@ def main() -> None:
                 st.session_state["single_lang"] = "Anglais (EN)"
                 st.session_state["single_text"] = QUICK_EXAMPLES["Email bruité (EN)"][1]
 
-            lang_label = st.segmented_control(
-                "Langue du texte saisi",
-                ["Anglais (EN)", "Français (FR)"],
-                key="single_lang",
-            ) or "Anglais (EN)"
-            lang_code = "fr" if lang_label == "Français (FR)" else "en"
-
-            with st.form("single_test_form", border=True):
-                user_text = st.text_area(
-                    "Email brut ou question support à tester",
-                    key="single_text",
-                    height=160,
-                    placeholder="Collez ici un email (avec en-têtes, téléphone, IBAN, signature...) ou posez une question...",
+        with col_lg:
+            lang_label = (
+                st.segmented_control(
+                    "Langue d'analyse",
+                    ["Anglais (EN)", "Français (FR)"],
+                    key="single_lang",
                 )
-                with st.container(horizontal=True, vertical_alignment="center"):
-                    strict_rgpd = st.toggle(
-                        "Masquer aussi organisations et lieux (mode strict RGPD type Enron)",
-                        value=True,
-                    )
-                    run_single = st.form_submit_button(
-                        "Analyser et tester mon texte",
-                        type="primary",
-                        icon=":material/play_arrow:",
-                    )
+                or "Anglais (EN)"
+            )
+        lang_code = "fr" if lang_label == "Français (FR)" else "en"
 
-            if user_text.strip() and (run_single or "last_single_tested" not in st.session_state):
-                st.session_state["last_single_tested"] = True
-                prep = EmailTicketPreprocessor(
-                    spacy_model="fr_core_news_sm" if lang_code == "fr" else "en_core_web_sm",
-                    anonymize_org=strict_rgpd,
-                    anonymize_loc=strict_rgpd,
-                    language=lang_code,
+        with st.form("single_test_form", border=False):
+            user_text = st.text_area(
+                "Email ou question support à analyser",
+                key="single_text",
+                height=150,
+                placeholder="Collez ici un email avec en-têtes, téléphone, IBAN, signature ou une question support...",
+            )
+            with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+                strict_rgpd = st.toggle(
+                    "Mode strict RGPD (masquer organisations et lieux)",
+                    value=True,
                 )
-                input_df = pd.DataFrame([{"ticket_id": "USER_TEST", "raw_question": user_text, "raw_response": ""}])
-                clean_df, clean_metrics = prep.transform_dataframe(input_df)
-                residual = audit_residual_pii(clean_df, text_columns=("question",))
+                run_single = st.form_submit_button(
+                    "Analyser le texte",
+                    type="primary",
+                    icon=":material/play_arrow:",
+                )
 
-                col_rgpd, col_faq = st.columns(2)
-                with col_rgpd.container(border=True, height="stretch"):
-                    st.subheader("1. Nettoyage & Anonymisation RGPD")
-                    st.caption(f"Backend NER actif : `{clean_metrics.ner_backend}` · Langue stopwords : `{lang_code.upper()}`")
-                    st.text_area(
-                        "Texte nettoyé et anonymisé (`question`)",
-                        value=str(clean_df.loc[0, "question"]),
-                        height=140,
-                        disabled=True,
-                    )
-                    st.markdown("**Représentation normalisée pour LDA (`question_lda`) :**")
-                    st.code(str(clean_df.loc[0, "question_lda"]) or "<vide après filtrage>", language=None)
+    if not (user_text.strip() and (run_single or "last_single_tested" not in st.session_state)):
+        return
 
-                    m_dict = clean_metrics.to_dict()
-                    with st.container(horizontal=True):
-                        st.metric("En-têtes / Citations / Sig.", f"{m_dict['headers_removed']}/{m_dict['quoted_blocks_removed']}/{m_dict['signatures_removed']}", border=True)
-                        st.metric("Regex masqués", str(sum(m_dict["regex_counts"].values())), border=True)
-                        st.metric("NER masqués", str(sum(m_dict["ner_counts"].values())), border=True)
+    st.session_state["last_single_tested"] = True
+    prep = EmailTicketPreprocessor(
+        spacy_model="fr_core_news_sm" if lang_code == "fr" else "en_core_web_sm",
+        anonymize_org=strict_rgpd,
+        anonymize_loc=strict_rgpd,
+        language=lang_code,
+    )
+    input_df = pd.DataFrame([{"ticket_id": "USER_TEST", "raw_question": user_text, "raw_response": ""}])
+    clean_df, clean_metrics = prep.transform_dataframe(input_df)
+    residual = audit_residual_pii(clean_df, text_columns=("question",))
+    m_dict = clean_metrics.to_dict()
 
-                    if residual["total_residual_pii_hits"] == 0:
-                        st.success("Audit PII structuré : 0 fuite détectée (emails, téléphones, IBAN, IP).")
-                    else:
-                        st.warning(f"Fuites résiduelles détectées : {residual['by_column']}")
+    col_rgpd, col_faq = st.columns(2, gap="medium")
 
-                    if clean_metrics.ner_backend == "regex_salutation_fallback":
-                        st.info(
-                            "ℹ️ Mode local léger sans `spaCy` : les noms propres après salutations/civilités (`Mr.`, `Dr.`, `Bonjour ...`) "
-                            "sont masqués, mais des noms ou organisations isolés au milieu du texte nécessitent `spaCy` (actif sur Colab) ou une revue humaine."
-                        )
+    with col_rgpd.container(border=True, height="stretch"):
+        st.subheader(":material/enhanced_encryption: Nettoyage & anonymisation")
+        if residual["total_residual_pii_hits"] == 0:
+            st.badge("0 fuite PII détectée", icon=":material/check_circle:", color="green")
+        else:
+            st.badge(f"Fuite résiduelle : {residual['by_column']}", icon=":material/warning:", color="red")
 
-                with col_faq.container(border=True, height="stretch"):
-                    st.subheader("2. Correspondance FAQ réelle (Notebook 02)")
-                    if lang_code == "fr":
-                        st.info(
-                            "Le modèle du Notebook 02 a été entraîné sur Bitext (anglais) : "
-                            "l'anonymisation et la normalisation ci-contre fonctionnent bien en français, "
-                            "et pour entraîner/tester le clustering LDA sur du français utilisez l'onglet 🇫🇷 ci-dessus."
-                        )
-                    q_clean_for_match = str(clean_df.loc[0, "question"])
-                    top_matches = match_user_query_to_faq(q_clean_for_match, faq_df, language=lang_code, top_k=3)
-                    if top_matches.empty:
-                        st.warning("Impossible de charger les 32 FAQ depuis le Notebook 02.")
-                    else:
-                        best_score = float(top_matches.loc[0, "similarite_cosinus"])
-                        if best_score >= 0.30:
-                            st.success(f"Couvert par la FAQ LDA (similarité max = {best_score:.4f} >= 0.30)")
-                        elif best_score >= 0.15:
-                            st.warning(f"Score lexical faible ({best_score:.4f} < 0.30) — formulation éloignée ou synonymes.")
-                        else:
-                            st.error(
-                                f"Hors périmètre FAQ support ({best_score:.4f} < 0.15) : "
-                                "ce texte ne correspond pas aux thèmes Bitext (factures, commandes, comptes, livraison) "
-                                "et serait escaladé vers un humain."
-                            )
-                        for _, row in top_matches.iterrows():
-                            with st.container(border=True):
-                                st.markdown(
-                                    f"**{row['faq_id']}** (Cluster `{row['cluster_id']}` · "
-                                    f"Catégorie `{row.get('dominant_category', '-')}` · "
-                                    f"Similarité `{row['similarite_cosinus']:.4f}`)"
-                                )
-                                st.write(row["representative_question"])
+        with st.container(horizontal=True):
+            st.metric(
+                "Bruit retiré",
+                f"{m_dict['headers_removed'] + m_dict['quoted_blocks_removed'] + m_dict['signatures_removed']}",
+                delta=f"{m_dict['headers_removed']} entêtes · {m_dict['quoted_blocks_removed']} cit. · {m_dict['signatures_removed']} sig.",
+                delta_color="off",
+                delta_arrow="off",
+                border=True,
+            )
+            st.metric("PII Regex", str(sum(m_dict["regex_counts"].values())), border=True)
+            st.metric("PII NER", str(sum(m_dict["ner_counts"].values())), border=True)
 
-    # --- ONGLET 2 : TEST COMPLET EN FRANCAIS OU CSV ---
-    if tab_corpus.open:
-        with tab_corpus:
-            st.markdown(
-                "Entraînez **en direct** le pipeline complet (`EmailTicketPreprocessor` $\\rightarrow$ `LDAClusterPipeline` $\\rightarrow$ FAQ) "
-                "sur un **corpus support français** de 24 tickets réalistes ou sur **votre propre fichier CSV**."
+        st.text_area(
+            "Texte anonymisé conservé (`question`)",
+            value=str(clean_df.loc[0, "question"]),
+            height=130,
+            disabled=True,
+        )
+        st.markdown("**Tokens normalisés pour LDA (`question_lda`)**")
+        st.code(str(clean_df.loc[0, "question_lda"]) or "<vide après filtrage>", language=None)
+        render_pii_breakdown(m_dict)
+
+        st.caption(
+            f"Backend NER actif : `{clean_metrics.ner_backend}` · Stopwords : `{lang_code.upper()}`. "
+            + (
+                "Mode local sans `spaCy` : les noms après salutations (`Mr.`, `Bonjour...`) sont masqués ; "
+                "l'environnement Colab active en plus `spaCy` pour les entités isolées."
+                if clean_metrics.ner_backend == "regex_salutation_fallback"
+                else ""
+            )
+        )
+
+    with col_faq.container(border=True, height="stretch"):
+        st.subheader(":material/quiz: Correspondance FAQ réelle")
+        q_clean_for_match = str(clean_df.loc[0, "question"])
+        top_matches = match_user_query_to_faq(q_clean_for_match, faq_df, language=lang_code, top_k=top_k_faq)
+
+        if top_matches.empty:
+            st.warning("Impossible de charger les 32 FAQ depuis le Notebook 02.")
+            return
+
+        best_score = float(top_matches.loc[0, "similarite_cosinus"])
+        if best_score >= faq_threshold:
+            st.success(
+                f"Requête couverte par la FAQ (similarité {best_score:.4f} >= {faq_threshold:.2f}).",
+                icon=":material/check_circle:",
+            )
+        elif best_score >= 0.15:
+            st.warning(
+                f"Correspondance partielle ({best_score:.4f} < {faq_threshold:.2f}) — reformulation ou synonymes.",
+                icon=":material/help:",
+            )
+        else:
+            st.error(
+                f"Hors périmètre FAQ ({best_score:.4f} < 0.15) : ticket à escalader vers un conseiller.",
+                icon=":material/support_agent:",
             )
 
-            source_mode = st.segmented_control(
-                "Jeu de test à utiliser",
-                ["Mini-corpus Support Français (24 tickets)", "Importer mon fichier CSV"],
-                default="Mini-corpus Support Français (24 tickets)",
-            ) or "Mini-corpus Support Français (24 tickets)"
+        if lang_code == "fr":
+            st.caption(
+                "Note : le modèle du Notebook 02 est entraîné sur Bitext (anglais). Pour entraîner LDA directement en français, utilisez l'onglet « Pipeline FR / CSV »."
+            )
 
-            raw_corpus_df: pd.DataFrame | None = None
-            corpus_lang = "fr"
-            if source_mode == "Mini-corpus Support Français (24 tickets)":
-                raw_corpus_df = get_french_support_dataset()
-                with st.expander("Voir les 24 tickets français de test", expanded=False):
-                    st.dataframe(raw_corpus_df[["ticket_id", "category", "intent", "raw_question"]], width="stretch")
-            else:
-                uploaded = st.file_uploader("Chargez un CSV contenant vos questions/emails", type=["csv"])
-                col_lang_csv = st.segmented_control("Langue du CSV", ["fr", "en"], default="fr") or "fr"
-                corpus_lang = col_lang_csv
-                if uploaded is not None:
-                    df_up = pd.read_csv(uploaded)
-                    q_col = st.selectbox("Colonne contenant les questions/emails", list(df_up.columns))
+        for _, row in top_matches.iterrows():
+            score = float(row["similarite_cosinus"])
+            with st.container(border=True):
+                st.markdown(
+                    f"**{row['faq_id']}** · :blue-badge[Cluster {row['cluster_id']}] "
+                    f":gray-badge[{row.get('dominant_category', '-')}]"
+                )
+                st.write(row["representative_question"])
+                st.progress(
+                    float(min(max(score, 0.0), 1.0)),
+                    text=f"Similarité cosinus TF-IDF : {score:.4f}",
+                )
+                if pd.notna(row.get("top_keywords")):
+                    st.caption(f"Mots-clés du thème : `{row['top_keywords']}`")
+
+
+def render_tab_corpus() -> None:
+    """Onglet 2 : Entraînement interactif complet du pipeline sur corpus FR ou CSV importé."""
+    st.markdown(
+        "Exécutez le pipeline complet (`EmailTicketPreprocessor` puis `LDAClusterPipeline`) "
+        "sur le **mini-corpus français (24 tickets)** ou sur **votre propre fichier CSV**."
+    )
+
+    with st.container(border=True):
+        source_mode = (
+            st.segmented_control(
+                "Source des tickets",
+                ["Mini-corpus support français (24 tickets)", "Importer un fichier CSV"],
+                default="Mini-corpus support français (24 tickets)",
+            )
+            or "Mini-corpus support français (24 tickets)"
+        )
+
+        raw_corpus_df: pd.DataFrame | None = None
+        corpus_lang = "fr"
+        if source_mode == "Mini-corpus support français (24 tickets)":
+            raw_corpus_df = get_french_support_dataset()
+            with st.expander("Aperçu des 24 tickets français (4 catégories)", icon=":material/table_view:"):
+                st.dataframe(
+                    raw_corpus_df[["ticket_id", "category", "intent", "raw_question"]],
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "ticket_id": st.column_config.TextColumn("ID"),
+                        "category": st.column_config.TextColumn("Catégorie"),
+                        "intent": st.column_config.TextColumn("Intention"),
+                        "raw_question": st.column_config.TextColumn("Ticket brut", width="large"),
+                    },
+                )
+        else:
+            col_up, col_lg = st.columns([2, 1], vertical_alignment="bottom")
+            with col_up:
+                uploaded = st.file_uploader("Chargez un fichier CSV contenant vos questions ou emails", type=["csv"])
+            with col_lg:
+                corpus_lang = st.segmented_control("Langue du CSV", ["fr", "en"], default="fr") or "fr"
+            if uploaded is not None:
+                df_up = pd.read_csv(uploaded)
+                c_q, c_r = st.columns(2)
+                with c_q:
+                    q_col = st.selectbox("Colonne questions / emails", list(df_up.columns))
+                with c_r:
                     r_col_opt = st.selectbox("Colonne réponses (optionnelle)", ["<aucune>"] + list(df_up.columns))
-                    raw_corpus_df = pd.DataFrame(
-                        {
-                            "ticket_id": [f"CSV_{i+1:04d}" for i in range(len(df_up))],
-                            "raw_question": df_up[q_col].fillna("").astype(str),
-                            "raw_response": df_up[r_col_opt].fillna("").astype(str) if r_col_opt != "<aucune>" else "",
-                        }
-                    )
-
-            with st.container(horizontal=True, vertical_alignment="bottom"):
-                k_val = st.slider("Nombre de thèmes K", min_value=2, max_value=10, value=4)
-                vec_choice = st.segmented_control("Vectorisation", ["tfidf", "bow"], default="tfidf") or "tfidf"
-                launch_fr = st.button("Lancer Nettoyage + LDA + FAQ", type="primary", icon=":material/rocket_launch:")
-
-            if launch_fr and raw_corpus_df is not None and not raw_corpus_df.empty:
-                if len(raw_corpus_df) < 4:
-                    st.warning("Le fichier doit contenir au moins 4 questions pour lancer le découpage Train/Test et LDA.")
-                else:
-                    prep_c = EmailTicketPreprocessor(
-                        spacy_model="fr_core_news_sm" if corpus_lang == "fr" else "en_core_web_sm",
-                        language=corpus_lang,
-                    )
-                    split_df = assign_train_test_split(
-                        raw_corpus_df,
-                        test_size=0.25,
-                        seed=SEED,
-                        stratify_col="intent" if "intent" in raw_corpus_df.columns else None,
-                    )
-                    clean_c, c_metrics = prep_c.transform_dataframe(split_df)
-                    clean_c = clean_c[clean_c["question_lda"].str.strip() != ""].reset_index(drop=True)
-                    c_residual = audit_residual_pii(clean_c)
-
-                    train_c = clean_c[clean_c["split"] == "train"].reset_index(drop=True)
-                    test_c = clean_c[clean_c["split"] == "test"].reset_index(drop=True)
-                    if train_c.empty:
-                        train_c = clean_c.copy()
-
-                    train_texts_c = train_c["question_lda"].tolist()
-                    tok_c = [t.split() for t in train_texts_c if t.strip()]
-                    eff_k = min(k_val, max(2, len(train_texts_c)))
-                    pipe_c = LDAClusterPipeline(
-                        n_topics=eff_k,
-                        vectorizer_type=vec_choice,
-                        min_df=1,
-                        max_df=0.95,
-                        max_iter=25,
-                        seed=SEED,
-                    ).fit(train_texts_c)
-
-                    ref_c = train_c["intent"].tolist() if "intent" in train_c.columns else None
-                    eval_c = pipe_c.evaluate(tok_c, reference_labels=ref_c, silhouette_sample_size=None)
-                    sum_c = pipe_c.build_topic_summary(train_c, tok_c, top_n=6)
-                    faq_c = pipe_c.extract_representative_questions(
-                        train_c,
-                        min_total_questions=min(len(train_c), max(eff_k, 8)),
-                        max_per_cluster=3,
-                    )
-                    cov_c = (
-                        compute_faq_coverage(
-                            test_c["question"].tolist(),
-                            faq_c["representative_question"].tolist(),
-                            stop_words=sorted(FRENCH_STOP_WORDS) if corpus_lang == "fr" else "english",
-                        )
-                        if not test_c.empty and not faq_c.empty
-                        else None
-                    )
-                    st.session_state["custom_run"] = {
-                        "lang": corpus_lang,
-                        "preprocessor": prep_c,
-                        "pipe": pipe_c,
-                        "clean_df": clean_c,
-                        "residual": c_residual,
-                        "eval": eval_c,
-                        "summary": sum_c,
-                        "faq": faq_c,
-                        "coverage": cov_c,
+                raw_corpus_df = pd.DataFrame(
+                    {
+                        "ticket_id": [f"CSV_{i + 1:04d}" for i in range(len(df_up))],
+                        "raw_question": df_up[q_col].fillna("").astype(str),
+                        "raw_response": df_up[r_col_opt].fillna("").astype(str) if r_col_opt != "<aucune>" else "",
                     }
+                )
 
-            if "custom_run" in st.session_state:
-                run_res = st.session_state["custom_run"]
-                ev = run_res["eval"]
-                with st.container(horizontal=True):
-                    st.metric("Documents traités", str(len(run_res["clean_df"])), border=True)
-                    st.metric("Fuites PII résiduelles", str(run_res["residual"]["total_residual_pii_hits"]), border=True)
-                    st.metric("NPMI@10", f"{ev['mean_npmi']:.4f}", border=True)
-                    st.metric("Silhouette TF-IDF", f"{ev['silhouette_tfidf_cosine']:.4f}" if ev["silhouette_tfidf_cosine"] is not None else "N/A", border=True)
-                    st.metric("Questions FAQ extraites", str(len(run_res["faq"])), border=True)
+        c_k, c_vec, c_btn = st.columns([2, 1, 1], vertical_alignment="bottom")
+        with c_k:
+            k_val = st.slider("Nombre de thèmes K", min_value=2, max_value=10, value=4)
+        with c_vec:
+            vec_choice = st.segmented_control("Vectorisation", ["tfidf", "bow"], default="tfidf") or "tfidf"
+        with c_btn:
+            launch_fr = st.button(
+                "Lancer le pipeline",
+                type="primary",
+                icon=":material/rocket_launch:",
+                width="stretch",
+            )
 
-                st.subheader("Thèmes découverts & FAQ extraite")
-                c1, c2 = st.columns(2)
-                with c1:
-                    st.dataframe(run_res["summary"], width="stretch")
-                with c2:
-                    st.dataframe(run_res["faq"][["faq_id", "cluster_id", "representative_question", "topic_prob"]], width="stretch")
+    if launch_fr and raw_corpus_df is not None and not raw_corpus_df.empty:
+        if len(raw_corpus_df) < 4:
+            st.warning("Le fichier doit contenir au moins 4 questions pour exécuter le découpage Train/Test et LDA.")
+        else:
+            with st.spinner("Nettoyage RGPD, vectorisation et entraînement LDA en cours..."):
+                prep_c = EmailTicketPreprocessor(
+                    spacy_model="fr_core_news_sm" if corpus_lang == "fr" else "en_core_web_sm",
+                    language=corpus_lang,
+                )
+                split_df = assign_train_test_split(
+                    raw_corpus_df,
+                    test_size=0.25,
+                    seed=SEED,
+                    stratify_col="intent" if "intent" in raw_corpus_df.columns else None,
+                )
+                clean_c, _ = prep_c.transform_dataframe(split_df)
+                clean_c = clean_c[clean_c["question_lda"].str.strip() != ""].reset_index(drop=True)
+                c_residual = audit_residual_pii(clean_c)
 
-                st.subheader("Tester une nouvelle question sur ce modèle que vous venez d'entraîner")
-                with st.form("custom_predict_form", border=False):
-                    with st.container(horizontal=True, vertical_alignment="bottom"):
-                        new_q = st.text_input(
-                            "Votre question de test",
-                            value="Je veux télécharger ma facture et suivre mon colis" if run_res["lang"] == "fr" else "How do I download my invoice?",
-                        )
-                        pred_btn = st.form_submit_button("Prédire le thème", type="primary")
-                if pred_btn and new_q.strip():
-                    prep_live = run_res["preprocessor"]
-                    df_q, _ = prep_live.transform_dataframe(pd.DataFrame([{"ticket_id": "Q", "raw_question": new_q, "raw_response": ""}]))
-                    q_norm = str(df_q.loc[0, "question_lda"])
-                    _, theta, pred_lbl = run_res["pipe"].transform([q_norm])
-                    cid = int(pred_lbl[0])
-                    prob = float(theta[0, cid])
-                    kw_row = run_res["summary"][run_res["summary"]["cluster_id"] == cid]
-                    kw = kw_row["top_keywords"].iloc[0] if not kw_row.empty else ""
-                    st.success(f"Thème prédit : **Cluster {cid}** (probabilité `{prob:.3f}`) · Mots-clés : `{kw}` · Normalisé : `{q_norm}`")
+                train_c = clean_c[clean_c["split"] == "train"].reset_index(drop=True)
+                test_c = clean_c[clean_c["split"] == "test"].reset_index(drop=True)
+                if train_c.empty:
+                    train_c = clean_c.copy()
 
-    # --- ONGLET 3 : RESULTATS REELS NOTEBOOK 02 ---
-    if tab_results.open:
-        with tab_results:
-            st.subheader("Courbes et visuels extraits directement de vos Notebooks 01 & 02")
-            imgs = artifacts.get("images", {})
-            if imgs:
-                for title, img_bytes in imgs.items():
-                    with st.container(border=True):
+                train_texts_c = train_c["question_lda"].tolist()
+                tok_c = [t.split() for t in train_texts_c if t.strip()]
+                eff_k = min(k_val, max(2, len(train_texts_c)))
+                pipe_c = LDAClusterPipeline(
+                    n_topics=eff_k,
+                    vectorizer_type=vec_choice,
+                    min_df=1,
+                    max_df=0.95,
+                    max_iter=25,
+                    seed=SEED,
+                ).fit(train_texts_c)
+
+                ref_c = train_c["intent"].tolist() if "intent" in train_c.columns else None
+                eval_c = pipe_c.evaluate(tok_c, reference_labels=ref_c, silhouette_sample_size=None)
+                sum_c = pipe_c.build_topic_summary(train_c, tok_c, top_n=6)
+                faq_c = pipe_c.extract_representative_questions(
+                    train_c,
+                    min_total_questions=min(len(train_c), max(eff_k, 8)),
+                    max_per_cluster=3,
+                )
+                cov_c = (
+                    compute_faq_coverage(
+                        test_c["question"].tolist(),
+                        faq_c["representative_question"].tolist(),
+                        stop_words=sorted(FRENCH_STOP_WORDS) if corpus_lang == "fr" else "english",
+                    )
+                    if not test_c.empty and not faq_c.empty
+                    else None
+                )
+                st.session_state["custom_run"] = {
+                    "lang": corpus_lang,
+                    "preprocessor": prep_c,
+                    "pipe": pipe_c,
+                    "clean_df": clean_c,
+                    "residual": c_residual,
+                    "eval": eval_c,
+                    "summary": sum_c,
+                    "faq": faq_c,
+                    "coverage": cov_c,
+                }
+            st.toast("Modèle LDA entraîné et FAQ extraite.", icon=":material/check_circle:")
+
+    if "custom_run" not in st.session_state:
+        st.caption("Cliquez sur « Lancer le pipeline » pour entraîner un modèle LDA local et tester vos questions en direct.")
+        return
+
+    run_res = st.session_state["custom_run"]
+    ev = run_res["eval"]
+    sil_val = ev["silhouette_tfidf_cosine"]
+    cov = run_res.get("coverage")
+
+    k_cols = st.columns(5, gap="small")
+    k_cols[0].metric("Documents", str(len(run_res["clean_df"])), border=True)
+    k_cols[1].metric("Fuites PII", str(run_res["residual"]["total_residual_pii_hits"]), border=True)
+    k_cols[2].metric("NPMI@10", f"{ev['mean_npmi']:.4f}", border=True)
+    k_cols[3].metric("Silhouette TF-IDF", f"{sil_val:.4f}" if sil_val is not None else "N/A", border=True)
+    k_cols[4].metric(
+        "FAQ extraites",
+        str(len(run_res["faq"])),
+        delta=(f"Couverture @0.30 : {cov.get('coverage_at_0.30', 0):.1%}" if isinstance(cov, dict) else None),
+        delta_color="off",
+        delta_arrow="off",
+        border=True,
+    )
+
+    with st.container(border=True):
+        st.subheader(":material/bar_chart: Répartition des thèmes découverts")
+        st.altair_chart(build_topic_bar_chart(run_res["summary"], max_rows=10), width="stretch")
+
+    c1, c2 = st.columns(2, gap="medium")
+    with c1.container(border=True, height="stretch"):
+        st.subheader("Résumé des clusters")
+        st.dataframe(
+            run_res["summary"],
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "cluster_id": st.column_config.NumberColumn("Cluster", format="%d"),
+                "doc_count": st.column_config.NumberColumn("Docs", format="%d"),
+                "share_pct": st.column_config.ProgressColumn("Part (%)", min_value=0, max_value=100, format="%.1f%%"),
+                "topic_npmi": st.column_config.NumberColumn("NPMI", format="%.4f"),
+            },
+        )
+    with c2.container(border=True, height="stretch"):
+        st.subheader("Questions FAQ extraites")
+        st.dataframe(
+            run_res["faq"][["faq_id", "cluster_id", "representative_question", "topic_prob"]],
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "faq_id": st.column_config.TextColumn("ID"),
+                "cluster_id": st.column_config.NumberColumn("Cluster", format="%d"),
+                "representative_question": st.column_config.TextColumn("Question représentative", width="large"),
+                "topic_prob": st.column_config.ProgressColumn("Prob. thème", min_value=0.0, max_value=1.0, format="%.3f"),
+            },
+        )
+
+    with st.container(border=True):
+        st.subheader(":material/psychology: Prédire le thème d'une nouvelle question")
+        with st.form("custom_predict_form", border=False):
+            c_in, c_sub = st.columns([3, 1], vertical_alignment="bottom")
+            with c_in:
+                new_q = st.text_input(
+                    "Votre question de test",
+                    value="Je veux télécharger ma facture et suivre mon colis" if run_res["lang"] == "fr" else "How do I download my invoice?",
+                )
+            with c_sub:
+                pred_btn = st.form_submit_button("Prédire le thème", type="primary", icon=":material/search:", width="stretch")
+        if pred_btn and new_q.strip():
+            prep_live = run_res["preprocessor"]
+            df_q, _ = prep_live.transform_dataframe(pd.DataFrame([{"ticket_id": "Q", "raw_question": new_q, "raw_response": ""}]))
+            q_norm = str(df_q.loc[0, "question_lda"])
+            _, theta, pred_lbl = run_res["pipe"].transform([q_norm])
+            cid = int(pred_lbl[0])
+            prob = float(theta[0, cid])
+            kw_row = run_res["summary"][run_res["summary"]["cluster_id"] == cid]
+            kw = kw_row["top_keywords"].iloc[0] if not kw_row.empty else ""
+            st.success(f"Thème prédit : **Cluster {cid}** · Mots-clés : `{kw}`")
+            st.progress(float(min(max(prob, 0.0), 1.0)), text=f"Probabilité d'appartenance au cluster : {prob:.3f}")
+            st.caption(f"Requête normalisée : `{q_norm}`")
+
+
+def render_tab_results(artifacts: dict) -> None:
+    """Onglet 3 : Tableau de bord analytique des résultats complets des Notebooks 01 et 02."""
+    sweep_df = artifacts.get("sweep_df", pd.DataFrame())
+    topics_df = artifacts.get("topic_summary_df", pd.DataFrame())
+    faq_df = artifacts.get("faq_df", pd.DataFrame())
+    metrics = artifacts.get("metrics", {})
+    imgs = artifacts.get("images", {})
+
+    subview = (
+        st.segmented_control(
+            "Vue analytique",
+            ["Synthèse interactive", "Explorateur FAQ & thèmes", "Figures des notebooks (01 & 02)"],
+            default="Synthèse interactive",
+            label_visibility="collapsed",
+        )
+        or "Synthèse interactive"
+    )
+
+    if subview == "Synthèse interactive":
+        col_left, col_right = st.columns(2, gap="medium")
+        with col_left.container(border=True, height="stretch"):
+            st.subheader(":material/tune: Sélection du nombre de thèmes K*")
+            if not sweep_df.empty:
+                st.altair_chart(build_sweep_altair_chart(sweep_df, optimal_k=int(metrics.get("n_topics", 28))), width="stretch")
+                st.caption("Le losange met en évidence K* = 28 (score composite maximal = 0,9105).")
+
+        with col_right.container(border=True, height="stretch"):
+            st.subheader(":material/bar_chart: Principaux clusters LDA (Top 12)")
+            if not topics_df.empty:
+                st.altair_chart(build_topic_bar_chart(topics_df, max_rows=12), width="stretch")
+
+        bow = metrics.get("bow_comparison_same_k", {})
+        if bow:
+            with st.container(border=True):
+                st.subheader(":material/compare_arrows: Comparaison TF-IDF vs Bag-of-Words à K = 28")
+                comp_df = pd.DataFrame(
+                    [
+                        {
+                            "Représentation": "TF-IDF (modèle retenu)",
+                            "NPMI@10": metrics.get("mean_npmi"),
+                            "NPMI@5": metrics.get("mean_npmi_top5"),
+                            "Silhouette TF-IDF": metrics.get("silhouette_tfidf_cosine"),
+                            "Perplexité": metrics.get("perplexity"),
+                        },
+                        {
+                            "Représentation": "Bag-of-Words (comptages bruts)",
+                            "NPMI@10": bow.get("mean_npmi"),
+                            "NPMI@5": bow.get("mean_npmi_top5"),
+                            "Silhouette TF-IDF": bow.get("silhouette_tfidf_cosine"),
+                            "Perplexité": bow.get("perplexity"),
+                        },
+                    ]
+                )
+                st.dataframe(
+                    comp_df,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "NPMI@10": st.column_config.NumberColumn(format="%.4f"),
+                        "NPMI@5": st.column_config.NumberColumn(format="%.4f"),
+                        "Silhouette TF-IDF": st.column_config.NumberColumn(format="%.4f"),
+                        "Perplexité": st.column_config.NumberColumn(format="%.2f"),
+                    },
+                )
+
+        if not sweep_df.empty:
+            with st.container(border=True):
+                st.subheader("Tableau complet de recherche de K (K = 8 à 40)")
+                st.dataframe(
+                    sweep_df,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "k": st.column_config.NumberColumn("K", format="%d"),
+                        "mean_npmi": st.column_config.NumberColumn("NPMI@10", format="%.4f"),
+                        "mean_npmi_top5": st.column_config.NumberColumn("NPMI@5", format="%.4f"),
+                        "silhouette_tfidf_cosine": st.column_config.NumberColumn("Silh. TF-IDF", format="%.4f"),
+                        "silhouette_topic_cosine": st.column_config.NumberColumn("Silh. Thèmes", format="%.4f"),
+                        "perplexity": st.column_config.NumberColumn("Perplexité", format="%.2f"),
+                        "log_likelihood": None,
+                        "n_active_clusters": st.column_config.NumberColumn("Actifs", format="%d"),
+                        "composite_score": st.column_config.ProgressColumn("Score composite", min_value=0.0, max_value=1.0, format="%.4f"),
+                    },
+                )
+
+    elif subview == "Explorateur FAQ & thèmes":
+        if not faq_df.empty:
+            with st.container(border=True):
+                st.subheader(":material/quiz: Les 32 questions FAQ représentatives")
+                c_search, c_cat = st.columns([2, 1])
+                with c_search:
+                    search_q = st.text_input("Filtrer par mot-clé", placeholder="Ex : refund, invoice, delivery...")
+                with c_cat:
+                    cats = ["Toutes"] + sorted(faq_df["dominant_category"].dropna().astype(str).unique().tolist())
+                    sel_cat = st.selectbox("Catégorie", cats)
+
+                filtered_faq = faq_df.copy()
+                if sel_cat != "Toutes":
+                    filtered_faq = filtered_faq[filtered_faq["dominant_category"] == sel_cat]
+                if search_q.strip():
+                    mask = (
+                        filtered_faq["representative_question"].str.contains(search_q, case=False, na=False)
+                        | filtered_faq["top_keywords"].astype(str).str.contains(search_q, case=False, na=False)
+                    )
+                    filtered_faq = filtered_faq[mask]
+
+                st.caption(f"{len(filtered_faq)} / {len(faq_df)} questions affichées")
+                st.dataframe(
+                    filtered_faq,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "faq_id": st.column_config.TextColumn("ID"),
+                        "cluster_id": st.column_config.NumberColumn("Cluster", format="%d"),
+                        "topic_prob": st.column_config.ProgressColumn("Prob. thème", min_value=0.0, max_value=1.0, format="%.3f"),
+                        "representative_question": st.column_config.TextColumn("Question FAQ représentative", width="large"),
+                        "dominant_category": st.column_config.TextColumn("Catégorie"),
+                        "dominant_intent": st.column_config.TextColumn("Intention"),
+                        "top_keywords": st.column_config.TextColumn("Mots-clés"),
+                    },
+                )
+
+        if not topics_df.empty:
+            with st.container(border=True):
+                st.subheader(":material/hub: Résumé complet des 28 clusters LDA")
+                st.dataframe(
+                    topics_df,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "cluster_id": st.column_config.NumberColumn("Cluster", format="%d"),
+                        "doc_count": st.column_config.NumberColumn("Tickets", format="%d"),
+                        "share_pct": st.column_config.ProgressColumn("Part (%)", min_value=0.0, max_value=15.0, format="%.2f%%"),
+                        "topic_npmi": st.column_config.NumberColumn("NPMI", format="%.4f"),
+                        "category_purity": st.column_config.ProgressColumn("Pureté cat.", min_value=0.0, max_value=1.0, format="%.2f"),
+                        "intent_purity": st.column_config.ProgressColumn("Pureté int.", min_value=0.0, max_value=1.0, format="%.2f"),
+                    },
+                )
+
+    else:
+        if not imgs:
+            st.info("Aucune figure PNG extraite des notebooks.")
+            return
+        fig_options = ["Grille complète (2 colonnes)"] + list(imgs.keys())
+        fig_mode = st.pills("Affichage des figures", fig_options, default="Grille complète (2 colonnes)")
+        if fig_mode and fig_mode != "Grille complète (2 colonnes)":
+            with st.container(border=True):
+                st.subheader(fig_mode)
+                st.image(imgs[fig_mode], width="stretch")
+        else:
+            items = list(imgs.items())
+            for i in range(0, len(items), 2):
+                cols = st.columns(2, gap="medium")
+                for col, (title, img_bytes) in zip(cols, items[i : i + 2]):
+                    with col.container(border=True, height="stretch"):
                         st.markdown(f"**{title}**")
                         st.image(img_bytes, width="stretch")
-            if not artifacts["sweep_df"].empty:
-                st.subheader("Recherche du K optimal (sweep TF-IDF)")
-                st.dataframe(artifacts["sweep_df"], width="stretch")
-            if not topics_df.empty:
-                st.subheader("Résumé des 28 clusters LDA (Notebook 02)")
-                st.dataframe(topics_df, width="stretch")
-            if not faq_df.empty:
-                st.subheader("Les 32 questions FAQ extraites")
-                st.dataframe(faq_df, width="stretch")
+
+
+def main() -> None:
+    st.set_page_config(
+        page_title="RGPD & LDA · Banc interactif",
+        page_icon=":material/shield_lock:",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+
+    artifacts = load_real_lot_a_artifacts()
+    metrics = artifacts.get("metrics", {})
+    faq_df = artifacts.get("faq_df", pd.DataFrame())
+    sweep_df = artifacts.get("sweep_df", pd.DataFrame())
+    faq_count = len(faq_df) if not faq_df.empty else 32
+
+    faq_threshold, top_k_faq = render_sidebar(metrics, faq_count)
+
+    st.title(":material/shield_lock: Anonymisation RGPD & clustering LDA")
+    st.caption(
+        "Interface locale hors-ligne (0 Mo réseau) · Modules vérifiés `src/preprocessing.py` & `src/lda_pipeline.py`."
+    )
+
+    render_kpi_strip(metrics, faq_count)
+    st.space("small")
+
+    tab_single, tab_corpus, tab_results = st.tabs(
+        [
+            ":material/mark_email_read: Audit RGPD & FAQ",
+            ":material/model_training: Pipeline FR / CSV",
+            ":material/monitoring: Résultats (Notebook 02)",
+        ],
+        on_change="rerun",
+    )
+
+    if tab_single.open:
+        with tab_single:
+            render_tab_single(faq_df, faq_threshold, top_k_faq)
+
+    if tab_corpus.open:
+        with tab_corpus:
+            render_tab_corpus()
+
+    if tab_results.open:
+        with tab_results:
+            render_tab_results(artifacts)
 
 
 if __name__ == "__main__":
