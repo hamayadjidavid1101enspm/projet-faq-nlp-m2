@@ -1,0 +1,198 @@
+topic,question,answer,method,evaluateur1_pertinence,evaluateur1_exactitude,evaluateur1_clarte,evaluateur2_pertinence,evaluateur2_exactitude,evaluateur2_clarte
+1,I am waiting for a reimbursement of {{Refund Amount}} dollars,"To track the status of your reimbursement of {{Currency Symbol}}{{Refund Amount}}, please allow us a moment to check the system and gather the most up-to-date information for you. We are committed to helping you track your refund and ensuring your satisfaction.",gemini,,,,,,
+0,I want help changing to the premium account,"To switch to the {{Account Category}} account, follow these steps:
+
+1. Access Your Account: Log into our platform using your credentials.
+2. Locate Account Settings: Navigate to your account settings or profile section (or the '{{Settings}}' / '{{Profile}}' section).
+3. Upgrade Option: Look for an option related to upgrading or switching your account type (such as '{{Upgrade Account}}' or '{{Account Change}}').
+4. Select {{Account Category}} Account: Choose the {{Account Category}} account or '{{Account Type}}' option from the available choices.
+5. Follow the Prompts: Follow the on-screen instructions to complete the switch and finalize the upgrade.",gemini,,,,,,
+2,I need to change order {{Order Number}},"To change your order with the number {{Order Number}}, please follow these steps:
+
+1. Log in to your account on our website or app.
+2. Go to your Orders section or Order History.
+3. Locate and select the desired order with order number {{Order Number}}.
+4. Look for the option to make changes, such as ""Manage Order"" or ""Edit Order,"" and click on it.
+5. Follow the prompts, instructions, or on-screen details to update your order, including updating items, quantities, delivery, or shipping information.
+6. Review your modifications to ensure accuracy and save or check out. 
+
+Alternatively, you can provide us with the specific details and changes you would like to make so we can assist you. If you encounter any difficulties, please reach out to our customer support team.",gemini,,,,,,
+3,I want assistance seeing when my item is going to arrive,"To check when your item will arrive and provide an accurate estimate of your delivery date, please provide your {{Tracking Number}} or {{Order Number}}. Once we have this information, we will be able to track your item and give you a precise update.",gemini,,,,,,
+8,I have a problem setting up the new delivery address,"To set up a new delivery address, please follow these steps:
+
+1. Log in to your account.
+2. Navigate to the 'My Account', 'Profile', 'Shipping', or 'Delivery' section.
+3. Select the option to 'Add New Address' or 'Edit Delivery Addresses'.
+4. Enter your new delivery address details accurately (such as street name, city, state, and zip code) in the provided fields.
+5. Double-check all entered information for any mistakes, typos, or missing details.
+6. Save the changes.
+
+If you are encountering any specific issues, challenges, or error messages during this process, please provide more details so that we can assist you accordingly.",gemini,,,,,,
+4,I need help notifying of a problem with payment,"To notify us about a problem with your payment, please reach out to our customer support team through phone, email, or live chat. 
+
+When contacting us, please provide specific details regarding the issue you are facing to help us investigate and resolve the matter promptly. Helpful details include:
+- Error messages
+- Transaction details or numbers
+- Any other relevant information
+
+Our team will guide you through the process and work with you toward a solution.",gemini,,,,,,
+5,I do not know how to see the termination fees,"To view the termination fees, you can log in to your account and go to the ""Termination Fees"" section or navigate to the contract details section. Alternatively, you can check the terms and conditions section of your contract or refer to the terms and conditions document provided by the company. If you are unable to locate the information online, you can contact our customer service team for assistance.",gemini,,,,,,
+6,I want help canceling my {{Account Type}} account,"To cancel your {{Account Type}} account, you can either follow the instructions on our website or contact our support team. 
+
+To initiate the cancellation through support, please provide your registered email address or account username, and any specific feedback or reason for canceling. Once we receive your information, our team will promptly initiate the process and send you a confirmation email. 
+
+To cancel directly via the website:
+1. Log in to your account.
+2. Navigate to your account settings or profile page.
+3. Locate the option to cancel or delete your account.
+4. Follow the prompts to confirm the cancellation.",gemini,,,,,,
+14,I want help to see in which cases can I ask for refunds,"You can typically request a refund in the following common situations:
+
+1. **Product/Service Defect:** The item or service has a defect, is damaged, or does not match the description.
+2. **Cancellation within Grace Period:** You change your mind and cancel your purchase within the specified grace period.
+3. **Unauthorized Charges:** You notice unfamiliar or unapproved charges on your account.
+4. **Event Cancellation:** You purchased tickets for an event that is canceled and not rescheduled.
+5. **Duplicate Charges:** You are mistakenly charged multiple times for the same item or service.
+6. **Non-receipt of Goods:** You do not receive the product or service within the expected delivery or agreed-upon timeframe.
+
+Please note that refund policies vary depending on the vendor or service provider. It is recommended to review their terms and conditions. If you have a specific order or concern, please provide relevant details such as the {{Order Number}}.",gemini,,,,,,
+7,I want assistance to notify of a problem with sign-up,"To report a problem with sign-up, please provide more specific details about the issue you encountered, including the nature of the problem or any error messages you received. You can reach our dedicated support team by submitting a support ticket or through the contact details provided on our website. Sharing these relevant details allows us to investigate the matter thoroughly, address your concerns promptly, and provide you with the best possible solution to ensure a smooth registration experience.",gemini,,,,,,
+9,help me to see your available payment modalities,"To see the complete list of available payment options, you can visit the website and navigate to the ""Payments"", ""Checkout"", ""Payment Options"", or ""Payment Methods"" section, or check the mobile app under the ""Payment Methods"" tab. 
+
+The accepted payment methods include:
+- Credit/Debit Card (Visa, Mastercard, American Express)
+- PayPal
+- Bank Transfer
+- Mobile Payment Apps / Digital Wallets (such as Apple Pay, Google Pay, Amazon Pay, and Samsung Pay)
+- E-Wallets
+- Cash on Delivery
+- Select cryptocurrencies",gemini,,,,,,
+15,I want assistance to change to the {{Account Type}} account,"To change to the {{Account Type}} account, follow these steps:
+
+1. **Sign in:** Log into your current account or platform using your credentials.
+2. **Navigate to Account Settings:** Go to your account settings, profile section, or '{{Settings}}' section (typically found in the upper-right corner or by clicking your profile icon).
+3. **Locate Upgrade Option:** Look for an option labeled ""{{Upgrade Account}}"", ""{{Account Change}}"", ""Upgrade"", or ""Switch Account Type"".
+4. **Choose {{Account Type}}:** Select the ""{{Account Type}}"" option from the list of available choices.
+5. **Finalize the Switch:** Follow the on-screen prompts, instructions, or confirmation steps to complete the process and save your changes.",gemini,,,,,,
+10,"I have to check what delivery options are there, help me","The available delivery options are:
+
+1. Standard Shipping: Delivers within {{Date Range}} business days.
+2. Expedited Shipping: Delivers within {{Date Range}} business days.
+3. Overnight Shipping: Delivers by the next business day.
+4. In-Store Pickup: Available at our {{Store Location}}.
+
+Please note that exact delivery times may vary based on factors such as location, order volume, and item availability.",gemini,,,,,,
+20,help me to submit feedback about your products,"To submit feedback about our products, visit our website and navigate to the ""Contact Us"" or ""Feedback"" page. There, you will find a dedicated form or email address to share your thoughts, suggestions, and details about your experience. Alternatively, you can reach out to our customer support or customer service team, and they will be happy to assist you through the feedback submission process.",gemini,,,,,,
+11,help to purchase a few of your item,"To help you with your purchase, please provide the specific details or more information about the items you would like to order. Once you share this information, we can guide you through the process, help you find the products that meet your needs and preferences, and ensure a smooth shopping experience. Feel free to also share any questions or preferences you may have.",gemini,,,,,,
+12,can you help me retrieve the access key of my user account?,"To retrieve the access key for your user account, please follow these steps:
+
+1. Visit the login page on our platform (or visit our website at {{Website URL}} and navigate to the login page, or visit the ""{{Account Recovery Page URL}}"" / ""{{Login Page URL}}"").
+2. Look for the option that says ""{{Forgot Access Key}}"", ""{{Forgot Your Access Key}}"", ""Forgot Access Key"", or ""Forgot Password"" and click on it.
+3. Provide your email address or the required information to verify your identity.
+4. Check your inbox for an email containing instructions or the access key. If you do not find the email in your main inbox, be sure to check your spam or junk folder.
+5. Follow the instructions provided in the email to complete the retrieval process.
+
+If you encounter any difficulties, please reach out to our customer support team.",gemini,,,,,,
+13,help to speak with somebody,"To speak with somebody, please share some more details about the specific issue or problem you are facing before you are transferred. Providing your question or concerns will help the dedicated human representative better understand and address your needs. Once you provide this information, please bear with a moment while you are connected to the right person who will provide further support.",gemini,,,,,,
+16,help me making a consumer claim against your company,"To initiate a consumer claim, please reach out to our customer support team. They will guide you through the necessary steps to handle your claim promptly. To assist with the process, you will need to provide specific details regarding the nature of your claim, including relevant documentation and information about the incident. This allows us to assess the situation and work toward a resolution.",gemini,,,,,,
+17,I want assistance updating my delivery address,"To update your delivery address, log in to your account on our website, navigate to your account settings or personal information section, select the option to update your shipping information, enter your new details, and save your changes. Ensure the updated information is correct before proceeding.
+
+If you encounter any issues or require further assistance, please contact our customer support team. You may provide us with your current address and the new address you would like to update it to, and we will assist you in making the necessary modifications. If needed, you can reach out to us via live chat or phone.",gemini,,,,,,
+18,"I have to talk with customer assistance, how can I do it?","To connect with our customer assistance team, you can use the following channels:
+
+* **Phone:** Call our customer support helpline at {{Customer Support Phone Number}} during our customer support hours from {{Customer Support Hours}}.
+* **Email:** Send an email to {{Customer Support Email}} or {{Customer Service Email Address}}.
+* **Live Chat:** Visit our website at {{Website URL}} to use the Live Chat option to connect with our representatives.",gemini,,,,,,
+19,can you help me subscribing to the corporate newsletter?,"To subscribe to the corporate newsletter, please provide your email address to start the subscription process and ensure you receive the latest updates, news, and exclusive offers directly to your inbox.",gemini,,,,,,
+21,how to cancel my subscription to your company newsletter?,"To cancel your newsletter subscription, you can click on the ""Unsubscribe"" link at the bottom of any newsletter email you receive. 
+
+Alternatively, visit our website and navigate to the newsletter section to manage your subscription preferences or find the unsubscribe option. 
+
+You can also contact our customer support team to assist you with the cancellation:
+* Provide the email address you used to subscribe to customer support.
+* Call our customer service team at {{Customer Support Phone Number}}.
+* Reach out via the live chat on our website at {{Website URL}}.",gemini,,,,,,
+25,I don't know how I can download the invoice #37777,"To download your invoice with the number #{{Invoice Number}}, please follow these steps:
+
+1. Log in to your account on our website.
+2. Navigate to the 'Billing' or 'Invoices' section.
+3. Locate the invoice with the number #{{Invoice Number}}.
+4. Click on the 'Download', 'Save', or download icon next to the invoice to download it to your device.",gemini,,,,,,
+22,help me to see what hours I can contact customer service,"Our dedicated customer service representatives are available to assist you during {{Customer Support Hours}}. You can contact us via phone, email, or live chat. To find this information, you may also visit our website or check the contact information provided on your purchase confirmation email.",gemini,,,,,,
+23,how can I get my invoices from {{Person Name}}?,"To get your invoices from {{Person Name}}, log in to your account on our website and navigate to the ""Invoices"" section (or the billing section) to view and download them. 
+
+Alternatively, you can contact our customer support team and provide them with the necessary details, and they will assist you with retrieving the invoices.",gemini,,,,,,
+24,help me to cancel purchase {{Order Number}},"To cancel your purchase with the order number {{Order Number}}, please follow these steps:
+
+1. Sign in to your {{Online Company Portal Info}}.
+2. Navigate to your '{{Online Order Interaction}}' or '{{Online Order Interaction}}' section.
+3. Locate the purchase with the order number {{Order Number}} and click on it to view the details.
+4. Select the option to '{{Online Order Interaction}}' associated with your purchase.
+5. Follow any additional steps, prompts, or instructions provided by the system to complete the cancellation.
+
+If you encounter any difficulties or have further questions, you can contact our support team during {{Customer Support Hours}} at {{Customer Support Phone Number}} or use the Live Chat feature on our website at {{Website URL}}.",gemini,,,,,,
+26,help me seeing purchase {{Order Number}} status,"To check the status of your purchase with the purchase number {{Order Number}}, you can visit the '{{Order Number}}' section or the '{{Online Order Interaction}}' section on our website. 
+
+To help us locate your purchase and provide accurate information, please provide additional details such as your name, email address, account information, or order number. Additionally, please confirm whether the purchase was made on our website or through an authorized partner so we can guide you to the right resource.",gemini,,,,,,
+27,I have an issue trying to correct my address,"To update your address, you can follow these steps:
+1. Log in to your account on our website.
+2. Go to the ""Account Settings"" or ""Profile"" section.
+3. Look for the ""Delivery Address"" or a similar option.
+4. Click on it to edit your current address.
+5. Make the necessary changes and save them.
+
+Alternatively, you can provide our team with your current address details and the correct address you would like to change it to, or your order details and the updated address, and we will make sure to update it for you. If you encounter any errors or specific issues, please provide us with more details about the error message so we can assist you better.",gemini,,,,,,
+36,help me lodge a customer reclamation against your business,"To lodge a customer reclamation, please provide specific details regarding the issue you encountered. This should include detailed information and any relevant supporting documents or evidence. Providing these details enables us to gather necessary information, conduct a thorough investigation, and take appropriate action to rectify the situation and resolve your concerns.",gemini,,,,,,
+28,I don't know how to buy some articles,"To buy articles from our platform, follow these steps:
+
+1. Browse our website or catalog using the search bar or categories to find the articles you want.
+2. Click on an article to view its details, description, specifications, and options.
+3. Click the ""Add to Cart"" or ""Buy Now"" button.
+4. Go to the checkout page to review your items and select any additional services.
+5. Enter your required information, including your shipping address, contact details, and payment method.
+6. Click ""Place Order"" or ""Complete Purchase"" to finalize the order. You may be redirected to a secure payment gateway depending on your payment method. 
+
+Once your order is successfully placed, you will receive an order confirmation email.",gemini,,,,,,
+29,help to retrieve my user PIN,"To retrieve your user PIN, please follow these steps:
+
+1. Visit the ""{{Login Page URL}}"" or ""{{Account Recovery}}"" page (or your ""{{Website URL}}"").
+2. Look for the ""{{Forgot PIN}}"" option and click on it.
+3. Provide your registered email address, phone number, or required information to verify your identity.
+4. Complete any email, SMS, or security question verification. 
+5. Follow the instructions received via email or on the screen to reset or retrieve your PIN and create a secure, new one. Be sure to check your spam or junk folder if the email does not appear in your primary inbox.",gemini,,,,,,
+30,how can I speak to a live agent?,"To speak to a live agent, you can use the following options:
+
+* **Phone:** Dial our customer support hotline at {{Customer Support Phone Number}}. 
+* **Live Chat:** Visit our website at {{Website URL}} and use the Live Chat feature. You can also navigate to the ""Contact Us"" or ""Support"" page to select ""Chat Now"" or ""Call Now.""
+
+Our live agents are available {{Customer Support Hours}}.",gemini,,,,,,
+31,I have to leave some feedback about a service,"To leave feedback about our service, please visit our website and navigate to the ""Contact Us"" or ""Feedback"" section. There, you can find options to share your thoughts, suggestions, or concerns, such as filling out a feedback form or contacting our customer support team directly. 
+
+To help us guide you through the process and ensure your insights reach the appropriate department, please let us know the specific details, examples, or aspects of the service you would like to share your feedback on. If you need any assistance during the process, please feel free to reach out to our customer support team.",gemini,,,,,,
+32,help to get the bill #37777,"To retrieve your bill with the number #{{Invoice Number}}, please give a moment to locate and provide you with the necessary information. If you have any additional questions or concerns, feel free to let me know.",gemini,,,,,,
+33,how can I find my bill from {{Person Name}}?,"To find your bill from {{Person Name}}, you can log into your account on the website and navigate to the ""Billing"" or ""Invoices"" section. If you are using the mobile app, you can typically find this section in the main menu. 
+
+Additionally, you can provide customer support with details such as a date range, specific keywords, or {{Person Name}}'s name to help narrow down the search and retrieve your bill.",gemini,,,,,,
+34,I need help to see what payment methods are accepted,"You can find the accepted payment methods by visiting the ""Payment Options"" section on our website. We accept the following payment methods:
+
+* **Credit/Debit Cards:** Major brands including Visa, Mastercard, and American Express.
+* **PayPal:** A secure online payment system.
+* **Bank Transfer:** Direct payments from your bank account.
+* **Apple Pay:** Seamless transactions for Apple users.
+* **Google Pay / Google Wallet:** Quick and easy checkouts through Google's payment system.
+* **Amazon Pay:** A simple and secure payment experience (available on select platforms).
+* **Cryptocurrencies:** Select cryptocurrencies, such as Bitcoin and Ethereum (available on select platforms).
+
+Please note that the availability of these payment methods may vary depending on your location and the specific product or service you are purchasing.",gemini,,,,,,
+35,I do not know how I can notify of registration issues,"To report registration issues, you can reach out to the customer support team through email, phone, or live chat on the website. Alternatively, you can visit the support page or ""Contact Us"" page on the website to find the available contact options, or reach out through social media channels.",gemini,,,,,,
+37,I need help to see the ETA of purchase {{Order Number}},"To view the estimated time of arrival (ETA) for your purchase {{Order Number}}, please visit the '{{Online Order Interaction}}' section on our website. If you require further assistance, please provide your order number and confirm the shipping carrier for your purchase so that we may look up the specific details for you.",gemini,,,,,,
+38,"I have to edit some of my user details, how to do it?","To edit your user details, follow these steps:
+
+1. Log in to your account using your credentials.
+2. Navigate to the ""Profile"" or ""Account Settings"" section (usually located in the top-right corner of the screen). 
+3. Locate the specific details you wish to modify, such as your name, contact information, email address, phone number, billing information, or preferences.
+4. Click on the ""Edit"" or ""Update"" button next to the information you want to change.
+5. Make your desired changes in the provided fields and review them carefully.
+6. Save your changes by clicking the ""Save"" or ""Update"" button.
+
+If you encounter any difficulties or need further assistance, you can reach out to our dedicated customer support team for personalized guidance.",gemini,,,,,,
