@@ -1,0 +1,5 @@
+méthode,n_clusters,noise_%,NMI,ARI,homogeneity,completeness,silhouette
+TF-IDF + SVD + KMeans (k=27),27,0.0,0.74,0.555,0.736,0.743,0.175
+TF-IDF + SVD + KMeans (k=50),50,0.0,0.686,0.392,0.739,0.64,0.236
+"BERTopic (avec bruit, label -1)",50,4.7,0.867,0.664,0.936,0.808,0.693
+BERTopic (bruit réaffecté),50,0.0,0.857,0.635,0.923,0.801,0.651

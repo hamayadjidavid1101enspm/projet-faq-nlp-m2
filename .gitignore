@@ -1,4 +1,11 @@
-# Python
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.key
+kaggle.json
+
+# Python & Jupyter
 __pycache__/
 *.py[cod]
 *$py.class
@@ -7,27 +14,34 @@ __pycache__/
 .venv/
 venv/
 env/
-
-# Jupyter / Colab
 .ipynb_checkpoints/
 drive/
 
-# Data & artifacts volumineux (conserver les .gitkeep)
+# Données brutes et caches lourds (conserver les résultats comparatifs légers)
+customer-support-llm-chatbot-training-dataset/
 data/raw/*
 !data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
 data/outputs/*
 !data/outputs/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/faq.csv
+!data/processed/faq_seed.csv
+!data/processed/coverage_test.csv
+!data/processed/comparison_methods.csv
+!data/processed/grid_hdbscan.csv
+!data/processed/relecture_topics.csv
+!data/processed/notation_humaine.csv
+!data/processed/umap_topics_vs_intents.png
+!data/processed/human_evaluation_lda_vs_bertopic.csv
+!data/processed/lda_vs_bertopic_summary.csv
+!data/processed/comparison_lda_vs_bertopic.png
 *.parquet
 *.pkl
 *.joblib
+*.npy
 
-# Environnement / secrets
-.env
-*.key
-kaggle.json
-
-# OS
+# OS / IDE
 .DS_Store
 Thumbs.db
+.vscode/
