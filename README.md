@@ -65,7 +65,7 @@ Pipeline collaboratif complet réunissant sur `main` les travaux de **David** (`
 | **BERTopic (`K=39`, split train)** *(`branche-KENZO`)* | `19 276` train (`24 096` uniques) | `39` (`6.5 %` bruit / `0.0 %` réaffecté) | **`+0.001`** *(Main)* / `-0.175` *(KeyBERT)* | **`0.731`** *(UMAP 5D)* / `0.677` *(réaff.)* | **`0.889`** / **`0.723`** | **`39`** *(RAG Gemini `0.894`, note hum. **`4.38/5`**)* |
 | **BERTopic (`K=50`, corpus complet)** *(`branche-KENZO`)* | `24 096` uniques | `50` (`4.7 %` bruit) | Non évalué | `0.693` *(UMAP 5D)* | `0.867` / `0.664` | Non extrait |
 
-> **Rapport complet & analyse méthodologique** : [`docs/rapport_comparatif_lda_vs_bertopic.md`](docs/rapport_comparatif_lda_vs_bertopic.md) et [`notebooks/04_commun_comparaison_faq.ipynb`](notebooks/04_commun_comparaison_faq.ipynb).
+> **Rapport complet & évaluation humaine (`32` fiches en aveugle, `0 %` hallucination) :** [`docs/rapport_comparatif_lda_vs_bertopic.pdf`](docs/rapport_comparatif_lda_vs_bertopic.pdf) ([source Markdown](docs/rapport_comparatif_lda_vs_bertopic.md)), [`data/processed/human_evaluation_lda_vs_bertopic.csv`](data/processed/human_evaluation_lda_vs_bertopic.csv) et [`notebooks/04_commun_comparaison_faq.ipynb`](notebooks/04_commun_comparaison_faq.ipynb).
 
 ---
 
