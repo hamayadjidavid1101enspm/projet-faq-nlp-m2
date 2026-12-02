@@ -44,12 +44,16 @@ from src.preprocessing import (  # noqa: E402
 
 NB01_PATH = PROJECT_ROOT / "notebooks" / "01_personne1_preprocessing_eda.ipynb"
 NB02_PATH = PROJECT_ROOT / "notebooks" / "02_personne1_lda_clustering.ipynb"
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+HUMAN_EVAL_PATH = PROCESSED_DIR / "human_evaluation_lda_vs_bertopic.csv"
+SCORE_COLUMNS = ("pertinence_1_5", "fidelite_source_1_5", "clarte_1_5", "completude_1_5")
+
 
 def get_chart_palette() -> dict[str, str]:
     """Retourne une palette graphique sobre adaptée au mode clair ou sombre actif."""
     if getattr(st.context.theme, "type", "light") == "dark":
-        return {"primary": "#60A5FA", "secondary": "#34D399", "highlight": "#FBBF24"}
-    return {"primary": "#1E3A5F", "secondary": "#0F766E", "highlight": "#B45309"}
+        return {"primary": "#60A5FA", "secondary": "#34D399", "highlight": "#FBBF24", "neutral": "#94A3B8"}
+    return {"primary": "#1E3A5F", "secondary": "#0F766E", "highlight": "#B45309", "neutral": "#64748B"}
 
 QUICK_EXAMPLES: dict[str, tuple[str, str]] = {
     "Email bruité (EN)": (
@@ -366,7 +370,9 @@ def render_sidebar(metrics: dict, faq_count: int) -> tuple[float, int]:
             st.caption(f"3. LDA (`K* = {metrics.get('n_topics', 28)}`) & extraction de {faq_count} FAQ")
 
         st.badge("Hors-ligne · 0 Mo réseau", icon=":material/verified_user:", color="green")
-        st.caption("Branche : `personne-1` · Modèles chargés depuis les notebooks exécutés.")
+        has_unified = (PROCESSED_DIR / "faq.csv").exists()
+        branch_label = "main (LDA + BERTopic/RAG)" if has_unified else "personne-1 (LDA)"
+        st.caption(f"Branche : `{branch_label}` · Modèles chargés depuis les artefacts exécutés.")
         return float(faq_threshold), int(top_k_faq)
 
 
@@ -964,9 +970,539 @@ def render_tab_results(artifacts: dict) -> None:
                         st.image(img_bytes, width="stretch")
 
 
+@st.cache_data(max_entries=2)
+def load_comparison_artifacts() -> dict:
+    """Charge les résultats unifiés LDA vs BERTopic + RAG produits sur la branche main."""
+    data: dict = {
+        "summary_df": pd.DataFrame(),
+        "cov_p2_df": pd.DataFrame(),
+        "comp_p2_df": pd.DataFrame(),
+        "faq_p2_df": pd.DataFrame(),
+        "umap_img": None,
+        "comp_img": None,
+    }
+    csv_targets = {
+        "summary_df": PROCESSED_DIR / "lda_vs_bertopic_summary.csv",
+        "cov_p2_df": PROCESSED_DIR / "coverage_test.csv",
+        "comp_p2_df": PROCESSED_DIR / "comparison_methods.csv",
+        "faq_p2_df": PROCESSED_DIR / "faq.csv",
+    }
+    for key, path in csv_targets.items():
+        if path.exists():
+            data[key] = pd.read_csv(path)
+    umap_path = PROCESSED_DIR / "umap_topics_vs_intents.png"
+    comp_path = PROCESSED_DIR / "comparison_lda_vs_bertopic.png"
+    if umap_path.exists():
+        data["umap_img"] = umap_path.read_bytes()
+    if comp_path.exists():
+        data["comp_img"] = comp_path.read_bytes()
+    return data
+
+
+def build_alignment_comparison_chart(lda_metrics: dict) -> alt.Chart:
+    """Compare NMI, ARI, homogénéité et complétude entre LDA, KMeans SVD et BERTopic."""
+    palette = get_chart_palette()
+    ext = lda_metrics.get("external_metrics", {})
+    records = []
+    method_rows = [
+        (
+            "LDA (K*=28)",
+            ext.get("nmi", 0.7018),
+            ext.get("ari", 0.4871),
+            ext.get("homogeneity", 0.6954),
+            ext.get("completeness", 0.7084),
+        ),
+        ("SVD + KMeans", 0.740, 0.555, 0.736, 0.743),
+        ("BERTopic (K=39)", 0.889, 0.723, 0.929, 0.852),
+    ]
+    for method, nmi, ari, hom, comp in method_rows:
+        for metric_name, val in (("NMI", nmi), ("ARI", ari), ("Homogénéité", hom), ("Complétude", comp)):
+            records.append({"Métrique": metric_name, "Méthode": method, "Score": float(val)})
+
+    df_plot = pd.DataFrame(records)
+    return (
+        alt.Chart(df_plot)
+        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+        .encode(
+            x=alt.X("Métrique:N", sort=["NMI", "ARI", "Homogénéité", "Complétude"], title=None),
+            y=alt.Y("Score:Q", scale=alt.Scale(domain=[0, 1.05]), title="Score [0 - 1]", axis=alt.Axis(labelPadding=6)),
+            xOffset="Méthode:N",
+            color=alt.Color(
+                "Méthode:N",
+                scale=alt.Scale(
+                    domain=["LDA (K*=28)", "SVD + KMeans", "BERTopic (K=39)"],
+                    range=[palette["primary"], palette["neutral"], palette["secondary"]],
+                ),
+                legend=alt.Legend(orient="top", title=None, columns=3, labelLimit=140),
+            ),
+            tooltip=[
+                alt.Tooltip("Méthode:N"),
+                alt.Tooltip("Métrique:N"),
+                alt.Tooltip("Score:Q", format=".4f"),
+            ],
+        )
+        .properties(height=280, padding={"left": 12, "right": 10, "top": 6, "bottom": 6})
+    )
+
+
+def build_coverage_comparison_chart(cov_p2_df: pd.DataFrame) -> alt.Chart:
+    """Compare la couverture test sémantique (BERTopic) vs lexicale (LDA TF-IDF)."""
+    palette = get_chart_palette()
+    lda_cov = {0.3: 24.08, 0.4: 12.78, 0.5: 6.22, 0.6: 3.48}
+    rows = []
+    for t, val in lda_cov.items():
+        rows.append({"Seuil": t, "Série": "LDA lexical (%)", "Couverture (%)": val})
+    if not cov_p2_df.empty:
+        sub = cov_p2_df[cov_p2_df["seuil"].isin([0.3, 0.4, 0.5, 0.6])]
+        for _, r in sub.iterrows():
+            rows.append({"Seuil": float(r["seuil"]), "Série": "BERTopic (%)", "Couverture (%)": float(r["couverture_%"])})
+            rows.append({"Seuil": float(r["seuil"]), "Série": "Bien servies (%)", "Couverture (%)": float(r["bien_servies_%"])})
+
+    df_plot = pd.DataFrame(rows)
+    return (
+        alt.Chart(df_plot)
+        .mark_line(point=alt.OverlayMarkDef(filled=True, size=65), strokeWidth=2.4)
+        .encode(
+            x=alt.X("Seuil:Q", title="Seuil de similarité cosinus", axis=alt.Axis(values=[0.3, 0.4, 0.5, 0.6])),
+            y=alt.Y("Couverture (%):Q", scale=alt.Scale(domain=[0, 108]), title="Couverture (%)", axis=alt.Axis(labelPadding=6)),
+            color=alt.Color(
+                "Série:N",
+                scale=alt.Scale(
+                    domain=["BERTopic (%)", "Bien servies (%)", "LDA lexical (%)"],
+                    range=[palette["secondary"], palette["highlight"], palette["primary"]],
+                ),
+                legend=alt.Legend(orient="top", title=None, columns=3, labelLimit=140),
+            ),
+            tooltip=[
+                alt.Tooltip("Série:N"),
+                alt.Tooltip("Seuil:Q", format=".2f"),
+                alt.Tooltip("Couverture (%):Q", format=".1f"),
+            ],
+        )
+        .properties(height=280, padding={"left": 12, "right": 10, "top": 6, "bottom": 6})
+    )
+
+
+def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
+    """Onglet 4 : Comparaison quantitative et qualitative LDA vs BERTopic + RAG."""
+    comp_arts = load_comparison_artifacts()
+    summary_df = comp_arts["summary_df"]
+    cov_p2_df = comp_arts["cov_p2_df"]
+    faq_p2_df = comp_arts["faq_p2_df"]
+
+    if summary_df.empty and faq_p2_df.empty:
+        st.info(
+            "Les résultats combinés (`data/processed/lda_vs_bertopic_summary.csv` et `faq.csv`) ne sont pas présents "
+            "sur cette branche. Basculez sur `main` ou exécutez le Notebook 04 pour activer cette vue."
+        )
+        return
+
+    st.markdown(
+        "Comparaison directe sur **Bitext Customer Support** (`27` intentions, `SEED = 42`) entre l'approche classique "
+        "(**LDA**, `personne-1`) et l'approche moderne (**BERTopic + RAG Gemini**, `personne-2`)."
+    )
+
+    ext = lda_metrics.get("external_metrics", {})
+    nmi_lda = ext.get("nmi", 0.7018)
+    ari_lda = ext.get("ari", 0.4871)
+    mean_fid = float(faq_p2_df["fidélité_max_cos"].mean()) if "fidélité_max_cos" in faq_p2_df.columns else 0.894
+
+    k_cols = st.columns(4, gap="small")
+    k_cols[0].metric("NMI (BERTopic vs LDA)", "0.889", delta=f"LDA : {nmi_lda:.4f} (+{0.889 - nmi_lda:.3f})", delta_color="off", delta_arrow="off", border=True)
+    k_cols[1].metric("ARI (BERTopic vs LDA)", "0.723", delta=f"LDA : {ari_lda:.4f} (+{0.723 - ari_lda:.3f})", delta_color="off", delta_arrow="off", border=True)
+    k_cols[2].metric("Intents couverts (/27)", "26 / 27", delta="LDA : 22 / 27 (4 absorbés)", delta_color="off", delta_arrow="off", border=True)
+    k_cols[3].metric("Fidélité RAG Gemini", f"{mean_fid:.3f}", delta=f"{len(faq_p2_df)}/39 validées · 0 repli", delta_color="off", delta_arrow="off", border=True)
+
+    c_left, c_right = st.columns(2, gap="medium")
+    with c_left.container(border=True, height="stretch"):
+        st.subheader(":material/equalizer: Alignement sur les 27 intentions")
+        st.altair_chart(build_alignment_comparison_chart(lda_metrics), width="stretch")
+        st.caption("UMAP + HDBSCAN + all-mpnet-base-v2 surpasse LDA et TF-IDF+SVD+KMeans sur NMI, ARI et homogénéité.")
+
+    with c_right.container(border=True, height="stretch"):
+        st.subheader(":material/stacked_line_chart: Couverture sur jeu de test")
+        st.altair_chart(build_coverage_comparison_chart(cov_p2_df), width="stretch")
+        st.caption("Note : BERTopic mesure en cosinus sémantique dense (4 820 test) vs cosinus lexical TF-IDF pour LDA (5 320 test).")
+
+    if not summary_df.empty:
+        with st.container(border=True):
+            st.subheader(":material/table_chart: Tableau récapitulatif complet")
+            st.dataframe(
+                summary_df,
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "Méthode": st.column_config.TextColumn("Méthode", pinned=True),
+                    "Clusters": st.column_config.NumberColumn("K", format="%d"),
+                    "Bruit (%)": st.column_config.NumberColumn("Bruit", format="%.1f%%"),
+                    "NPMI (c_npmi)": st.column_config.NumberColumn("NPMI", format="%.4f"),
+                    "Silhouette": st.column_config.NumberColumn("Silh.", format="%.4f"),
+                    "Espace Silhouette": st.column_config.TextColumn("Espace"),
+                    "NMI": st.column_config.NumberColumn(format="%.4f"),
+                    "ARI": st.column_config.NumberColumn(format="%.4f"),
+                    "Homogénéité": st.column_config.NumberColumn("Homog.", format="%.4f"),
+                    "Complétude": st.column_config.NumberColumn("Compl.", format="%.4f"),
+                    "Intents couverts (/27)": st.column_config.NumberColumn("Intents", format="%d"),
+                    "FAQ générées": st.column_config.NumberColumn("FAQ", format="%d"),
+                },
+            )
+
+    if not lda_faq_df.empty and not faq_p2_df.empty:
+        common_intents = sorted(
+            set(lda_faq_df["dominant_intent"].dropna().astype(str))
+            & set(faq_p2_df["intent_dominant"].dropna().astype(str))
+        )
+        if common_intents:
+            with st.container(border=True):
+                st.subheader(":material/compare_arrows: Comparateur concret de fiches FAQ par intention")
+                sel_intent = st.selectbox("Intention métier à comparer", common_intents)
+                lda_sub = lda_faq_df[lda_faq_df["dominant_intent"] == sel_intent]
+                bt_sub = faq_p2_df[faq_p2_df["intent_dominant"] == sel_intent]
+                col_a, col_b = st.columns(2, gap="medium")
+                with col_a.container(border=True, height="stretch"):
+                    st.badge("LDA · personne-1 (extractif)", color="blue")
+                    for _, r in lda_sub.iterrows():
+                        st.markdown(f"**{r['faq_id']}** · Cluster `{r['cluster_id']}` · Prob. `{r['topic_prob']:.3f}`")
+                        st.write(r["representative_question"])
+                    st.caption("Réponse : ticket historique associé sans génération LLM (0 hallucination, mais bruit lexical éventuel).")
+                with col_b.container(border=True, height="stretch"):
+                    st.badge("BERTopic + RAG Gemini · personne-2", color="green")
+                    r_bt = bt_sub.iloc[0]
+                    st.markdown(
+                        f"**Topic {int(r_bt['topic'])}** · Méthode `{r_bt['method']}` · Fidélité `{r_bt['fidélité_max_cos']:.3f}`"
+                    )
+                    st.write(r_bt["question"])
+                    st.markdown("**Réponse synthétisée :**")
+                    st.write(r_bt["answer"])
+
+    if comp_arts["comp_img"] is not None or comp_arts["umap_img"] is not None:
+        with st.expander("Figures statiques : Notebook 04 & Projection UMAP 2D", icon=":material/image:"):
+            c_i1, c_i2 = st.columns(2, gap="medium")
+            if comp_arts["comp_img"] is not None:
+                with c_i1.container(border=True):
+                    st.markdown("**Synthèse multi-panneaux (Notebook 04)**")
+                    st.image(comp_arts["comp_img"], width="stretch")
+            if comp_arts["umap_img"] is not None:
+                with c_i2.container(border=True):
+                    st.markdown("**Projection UMAP 2D : Topics BERTopic vs Intents réels**")
+                    st.image(comp_arts["umap_img"], width="stretch")
+
+
+def _parse_int_score(val: object, valid_values: tuple[int, ...]) -> int | None:
+    """Convertit une cellule CSV éventuelle (NaN, str, float) en entier valide ou None."""
+    if val is None or (isinstance(val, float) and np.isnan(val)):
+        return None
+    s = str(val).strip()
+    if not s or s.lower() == "nan":
+        return None
+    try:
+        num = int(float(s))
+    except ValueError:
+        return None
+    return num if num in valid_values else None
+
+
+def load_human_eval_df() -> pd.DataFrame:
+    """Lit la grille CSV unifiée d'évaluation humaine en typant proprement les colonnes."""
+    if not HUMAN_EVAL_PATH.exists():
+        return pd.DataFrame()
+    df = pd.read_csv(HUMAN_EVAL_PATH, dtype={"commentaire_evaluateur": "string"})
+    for col in SCORE_COLUMNS + ("hallucination_0_1",):
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
+    if "commentaire_evaluateur" in df.columns:
+        df["commentaire_evaluateur"] = df["commentaire_evaluateur"].fillna("").astype(str)
+    return df
+
+
+def save_human_eval_df(df: pd.DataFrame) -> None:
+    """Sauvegarde les notes humaines sur disque."""
+    HUMAN_EVAL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(HUMAN_EVAL_PATH, index=False, encoding="utf-8")
+
+
+def build_human_eval_chart(human_df: pd.DataFrame) -> alt.Chart | None:
+    """Construit un graphique comparant les scores humains moyens LDA vs BERTopic RAG."""
+    rated = human_df.dropna(subset=list(SCORE_COLUMNS), how="all").copy()
+    if rated.empty:
+        return None
+    palette = get_chart_palette()
+    label_map = {
+        "pertinence_1_5": "Pertinence",
+        "fidelite_source_1_5": "Fidélité",
+        "clarte_1_5": "Clarté",
+        "completude_1_5": "Complétude",
+    }
+    records = []
+    for method, grp in rated.groupby("source_method"):
+        for col, lbl in label_map.items():
+            mean_val = grp[col].dropna().mean()
+            if pd.notna(mean_val):
+                records.append({"Méthode": str(method), "Critère": lbl, "Moyenne": float(mean_val)})
+    if not records:
+        return None
+    return (
+        alt.Chart(pd.DataFrame(records))
+        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+        .encode(
+            x=alt.X("Critère:N", sort=list(label_map.values()), title=None),
+            y=alt.Y("Moyenne:Q", scale=alt.Scale(domain=[0, 5.2]), title="Note moyenne / 5", axis=alt.Axis(labelPadding=6)),
+            xOffset="Méthode:N",
+            color=alt.Color(
+                "Méthode:N",
+                scale=alt.Scale(range=[palette["secondary"], palette["primary"]]),
+                legend=alt.Legend(orient="top", title=None),
+            ),
+            tooltip=[
+                alt.Tooltip("Méthode:N"),
+                alt.Tooltip("Critère:N"),
+                alt.Tooltip("Moyenne:Q", format=".2f"),
+            ],
+        )
+        .properties(height=240, padding={"left": 12, "right": 10, "top": 6, "bottom": 6})
+    )
+
+
+def render_tab_human_eval() -> None:
+    """Onglet 5 : Banc interactif de notation humaine (LDA vs BERTopic + RAG)."""
+    human_df = load_human_eval_df()
+    if human_df.empty:
+        st.info(
+            "Grille `data/processed/human_evaluation_lda_vs_bertopic.csv` introuvable. "
+            "Exécutez le Notebook 04 pour la générer via `src/evaluation.py`."
+        )
+        return
+
+    st.markdown(
+        "Évaluez en conditions réelles (ou **mode aveugle**) les fiches FAQ issues de **LDA** et de **BERTopic + RAG Gemini**. "
+        "Chaque note enregistrée met automatiquement à jour le fichier CSV et les moyennes ci-dessous."
+    )
+
+    rated_mask = human_df[list(SCORE_COLUMNS)].notna().all(axis=1)
+    n_rated = int(rated_mask.sum())
+    n_total = len(human_df)
+    n_lda_rated = int((rated_mask & (human_df["source_method"] == "LDA")).sum())
+    n_bt_rated = int((rated_mask & (human_df["source_method"] != "LDA")).sum())
+    n_halluc = int((human_df["hallucination_0_1"] == 1).sum())
+
+    m_cols = st.columns(4, gap="small")
+    m_cols[0].metric("Fiches évaluées", f"{n_rated} / {n_total}", delta="Objectif min. : 30", delta_color="off", delta_arrow="off", border=True)
+    m_cols[1].metric("LDA notées", f"{n_lda_rated} / {int((human_df['source_method'] == 'LDA').sum())}", delta="Extractif", delta_color="off", delta_arrow="off", border=True)
+    m_cols[2].metric("BERTopic + RAG", f"{n_bt_rated} / {int((human_df['source_method'] != 'LDA').sum())}", delta="Synthèse Gemini", delta_color="off", delta_arrow="off", border=True)
+    m_cols[3].metric("Hallucinations", str(n_halluc), delta=f"{(n_halluc / n_rated * 100):.1f}% notées" if n_rated else "0 % signalée", delta_color="off", delta_arrow="off", border=True)
+
+    st.progress(float(min(n_rated / 30.0, 1.0)), text=f"Avancement vers le seuil minimal du sujet (30 fiches) : {n_rated} / 30")
+
+    if n_rated > 0:
+        with st.container(border=True):
+            st.subheader(":material/leaderboard: Synthèse en direct des notes humaines")
+            summary_rows = []
+            for method, grp in human_df[rated_mask].groupby("source_method"):
+                summary_rows.append(
+                    {
+                        "Méthode": method,
+                        "Fiches notées": len(grp),
+                        "Pertinence (/5)": round(float(grp["pertinence_1_5"].mean()), 2),
+                        "Fidélité (/5)": round(float(grp["fidelite_source_1_5"].mean()), 2),
+                        "Clarté (/5)": round(float(grp["clarte_1_5"].mean()), 2),
+                        "Complétude (/5)": round(float(grp["completude_1_5"].mean()), 2),
+                        "Hallucinations (%)": round(float((grp["hallucination_0_1"] == 1).mean() * 100), 1),
+                    }
+                )
+            c_tbl, c_fig = st.columns([1.2, 1], gap="medium")
+            with c_tbl:
+                st.dataframe(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
+            with c_fig:
+                chart_h = build_human_eval_chart(human_df)
+                if chart_h is not None:
+                    st.altair_chart(chart_h, width="stretch")
+
+    mode_saisie = (
+        st.segmented_control(
+            "Mode de saisie",
+            ["Fiche par fiche (recommandé)", "Tableau éditable complet"],
+            default="Fiche par fiche (recommandé)",
+        )
+        or "Fiche par fiche (recommandé)"
+    )
+
+    if mode_saisie == "Fiche par fiche (recommandé)":
+        with st.container(border=True):
+            c_f1, c_f2, c_f3 = st.columns([1.8, 1.0, 1.2], vertical_alignment="center")
+            with c_f1:
+                method_filter = (
+                    st.segmented_control("Filtrer par approche", ["Toutes", "LDA", "BERTopic + RAG"], default="Toutes")
+                    or "Toutes"
+                )
+            with c_f2:
+                only_unrated = st.toggle("Non notées uniquement", value=False)
+            with c_f3:
+                blind_mode = st.toggle("Mode aveugle (masquer la méthode)", value=True)
+
+            view_df = human_df.copy()
+            if method_filter == "LDA":
+                view_df = view_df[view_df["source_method"] == "LDA"]
+            elif method_filter == "BERTopic + RAG":
+                view_df = view_df[view_df["source_method"] == "BERTopic_RAG_Gemini"]
+            if only_unrated:
+                view_df = view_df[~rated_mask.loc[view_df.index]]
+
+            if view_df.empty:
+                st.success("Toutes les fiches correspondant au filtre ont déjà été évaluées.", icon=":material/check_circle:")
+                return
+
+            options = view_df["faq_id"].tolist()
+            label_lookup = {
+                r["faq_id"]: f"{'✓' if bool(rated_mask.loc[idx]) else '○'} {r['faq_id']} — {str(r['faq_question'])[:62]}"
+                for idx, r in view_df.iterrows()
+            }
+            cur_id = st.session_state.get("human_eval_selected_id")
+            if cur_id not in options:
+                cur_id = options[0]
+
+            nav_c1, nav_c2, nav_c3 = st.columns([0.8, 3.4, 0.8], vertical_alignment="bottom")
+            cur_pos = options.index(cur_id)
+            with nav_c1:
+                if st.button("Précédente", icon=":material/chevron_left:", disabled=cur_pos == 0, width="stretch"):
+                    st.session_state["human_eval_selected_id"] = options[cur_pos - 1]
+                    st.rerun()
+            with nav_c2:
+                selected_id = st.selectbox(
+                    "Fiche à évaluer",
+                    options,
+                    index=cur_pos,
+                    format_func=lambda x: label_lookup[x],
+                )
+                st.session_state["human_eval_selected_id"] = selected_id
+            with nav_c3:
+                if st.button("Suivante", icon=":material/chevron_right:", disabled=cur_pos >= len(options) - 1, width="stretch"):
+                    st.session_state["human_eval_selected_id"] = options[cur_pos + 1]
+                    st.rerun()
+
+        row_idx = human_df.index[human_df["faq_id"] == selected_id][0]
+        row = human_df.loc[row_idx]
+
+        col_q, col_form = st.columns(2, gap="medium")
+        with col_q.container(border=True, height="stretch"):
+            st.subheader(":material/article: Question & réponse à évaluer")
+            if blind_mode:
+                st.badge("Mode aveugle actif · Source masquée", icon=":material/visibility_off:", color="gray")
+            else:
+                color = "blue" if row["source_method"] == "LDA" else "green"
+                st.badge(f"{row['faq_id']} · {row['source_method']} (Cluster {row['cluster_id']})", color=color)
+
+            st.markdown("**Question FAQ**")
+            st.info(str(row["faq_question"]))
+            st.markdown("**Réponse associée**")
+            resp_txt = str(row["generated_response"])
+            if resp_txt.startswith("[À associer"):
+                st.warning(resp_txt)
+                st.caption("Astuce : notez la pertinence/clarté de la question ou collez la réponse Bitext dans le mode Tableau si souhaité.")
+            else:
+                st.write(resp_txt)
+
+        with col_form.container(border=True, height="stretch"):
+            st.subheader(":material/grade: Grille de notation (1 à 5)")
+            with st.form(key=f"human_eval_form_{selected_id}", border=False):
+                s_pert = st.segmented_control(
+                    "Pertinence (1 = hors sujet, 5 = très pertinente)",
+                    [1, 2, 3, 4, 5],
+                    default=_parse_int_score(row["pertinence_1_5"], (1, 2, 3, 4, 5)),
+                    key=f"pert_{selected_id}",
+                )
+                s_fid = st.segmented_control(
+                    "Fidélité aux sources (1 = invention, 5 = 100 % ancrée)",
+                    [1, 2, 3, 4, 5],
+                    default=_parse_int_score(row["fidelite_source_1_5"], (1, 2, 3, 4, 5)),
+                    key=f"fid_{selected_id}",
+                )
+                s_clar = st.segmented_control(
+                    "Clarté de formulation (1 = confuse, 5 = limpide)",
+                    [1, 2, 3, 4, 5],
+                    default=_parse_int_score(row["clarte_1_5"], (1, 2, 3, 4, 5)),
+                    key=f"clar_{selected_id}",
+                )
+                s_comp = st.segmented_control(
+                    "Complétude (1 = incomplète, 5 = actionnable)",
+                    [1, 2, 3, 4, 5],
+                    default=_parse_int_score(row["completude_1_5"], (1, 2, 3, 4, 5)),
+                    key=f"comp_{selected_id}",
+                )
+                hal_cur = _parse_int_score(row["hallucination_0_1"], (0, 1))
+                s_hal_lbl = st.segmented_control(
+                    "Hallucination détectée",
+                    ["0 — Aucune", "1 — Oui"],
+                    default="1 — Oui" if hal_cur == 1 else ("0 — Aucune" if hal_cur == 0 else "0 — Aucune"),
+                    key=f"hal_{selected_id}",
+                )
+                s_comm = st.text_input(
+                    "Commentaire évaluateur",
+                    value=str(row.get("commentaire_evaluateur", "") or ""),
+                    key=f"comm_{selected_id}",
+                )
+                save_btn = st.form_submit_button(
+                    "Enregistrer cette note",
+                    type="primary",
+                    icon=":material/save:",
+                    width="stretch",
+                )
+
+            if save_btn:
+                human_df.at[row_idx, "pertinence_1_5"] = s_pert if s_pert is not None else pd.NA
+                human_df.at[row_idx, "fidelite_source_1_5"] = s_fid if s_fid is not None else pd.NA
+                human_df.at[row_idx, "clarte_1_5"] = s_clar if s_clar is not None else pd.NA
+                human_df.at[row_idx, "completude_1_5"] = s_comp if s_comp is not None else pd.NA
+                human_df.at[row_idx, "hallucination_0_1"] = 1 if (s_hal_lbl or "").startswith("1") else 0
+                human_df.at[row_idx, "commentaire_evaluateur"] = s_comm.strip()
+                save_human_eval_df(human_df)
+                if cur_pos < len(options) - 1:
+                    st.session_state["human_eval_selected_id"] = options[cur_pos + 1]
+                st.toast(f"Note enregistrée pour {selected_id}.", icon=":material/check_circle:")
+                st.rerun()
+
+    else:
+        with st.container(border=True):
+            st.caption("Modifiez directement les notes dans le tableau puis cliquez sur « Sauvegarder le tableau ».")
+            edited_df = st.data_editor(
+                human_df,
+                key="human_eval_table_editor",
+                hide_index=True,
+                width="stretch",
+                disabled=["faq_id", "source_method", "cluster_id", "faq_question"],
+                column_config={
+                    "faq_id": st.column_config.TextColumn("ID"),
+                    "source_method": st.column_config.TextColumn("Méthode"),
+                    "cluster_id": st.column_config.NumberColumn("Cluster", format="%d"),
+                    "faq_question": st.column_config.TextColumn("Question FAQ", width="medium"),
+                    "generated_response": st.column_config.TextColumn("Réponse", width="large"),
+                    "pertinence_1_5": st.column_config.SelectboxColumn("Pertinence", options=[1, 2, 3, 4, 5]),
+                    "fidelite_source_1_5": st.column_config.SelectboxColumn("Fidélité", options=[1, 2, 3, 4, 5]),
+                    "clarte_1_5": st.column_config.SelectboxColumn("Clarté", options=[1, 2, 3, 4, 5]),
+                    "completude_1_5": st.column_config.SelectboxColumn("Complétude", options=[1, 2, 3, 4, 5]),
+                    "hallucination_0_1": st.column_config.SelectboxColumn("Halluc.", options=[0, 1]),
+                    "commentaire_evaluateur": st.column_config.TextColumn("Commentaire"),
+                },
+            )
+            c_sv, c_dl = st.columns(2, gap="medium")
+            with c_sv:
+                if st.button("Sauvegarder le tableau", type="primary", icon=":material/save:", width="stretch"):
+                    save_human_eval_df(edited_df)
+                    st.toast("Grille CSV sauvegardée sur disque.", icon=":material/check_circle:")
+                    st.rerun()
+            with c_dl:
+                st.download_button(
+                    "Télécharger la grille CSV",
+                    data=edited_df.to_csv(index=False).encode("utf-8"),
+                    file_name="human_evaluation_lda_vs_bertopic.csv",
+                    mime="text/csv",
+                    icon=":material/download:",
+                    width="stretch",
+                )
+
+
 def main() -> None:
     st.set_page_config(
-        page_title="RGPD & LDA · Banc interactif",
+        page_title="RGPD, LDA & BERTopic · Banc comparatif",
         page_icon=":material/shield_lock:",
         layout="wide",
         initial_sidebar_state="expanded",
@@ -975,24 +1511,25 @@ def main() -> None:
     artifacts = load_real_lot_a_artifacts()
     metrics = artifacts.get("metrics", {})
     faq_df = artifacts.get("faq_df", pd.DataFrame())
-    sweep_df = artifacts.get("sweep_df", pd.DataFrame())
     faq_count = len(faq_df) if not faq_df.empty else 32
 
     faq_threshold, top_k_faq = render_sidebar(metrics, faq_count)
 
-    st.title(":material/shield_lock: Anonymisation RGPD & clustering LDA")
+    st.title(":material/shield_lock: Anonymisation RGPD, LDA & comparatif BERTopic")
     st.caption(
-        "Interface locale hors-ligne (0 Mo réseau) · Modules vérifiés `src/preprocessing.py` & `src/lda_pipeline.py`."
+        "Interface locale unifiée · Modules `src/` vérifiés · Audit RGPD, clustering LDA, comparaison BERTopic + RAG & notation humaine."
     )
 
     render_kpi_strip(metrics, faq_count)
     st.space("small")
 
-    tab_single, tab_corpus, tab_results = st.tabs(
+    tab_single, tab_corpus, tab_results, tab_comp, tab_human = st.tabs(
         [
-            ":material/mark_email_read: Audit RGPD & FAQ",
-            ":material/model_training: Pipeline FR / CSV",
-            ":material/monitoring: Résultats (Notebook 02)",
+            ":material/mark_email_read: Audit RGPD",
+            ":material/model_training: Pipeline FR/CSV",
+            ":material/bar_chart: Résultats LDA",
+            ":material/compare: LDA vs BERTopic",
+            ":material/rate_review: Notation humaine",
         ],
         on_change="rerun",
     )
@@ -1008,6 +1545,14 @@ def main() -> None:
     if tab_results.open:
         with tab_results:
             render_tab_results(artifacts)
+
+    if tab_comp.open:
+        with tab_comp:
+            render_tab_comparison(metrics, faq_df)
+
+    if tab_human.open:
+        with tab_human:
+            render_tab_human_eval()
 
 
 if __name__ == "__main__":
