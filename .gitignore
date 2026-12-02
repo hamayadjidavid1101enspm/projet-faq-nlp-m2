@@ -34,6 +34,8 @@ data/processed/*
 !data/processed/notation_humaine.csv
 !data/processed/umap_topics_vs_intents.png
 !data/processed/human_evaluation_lda_vs_bertopic.csv
+!data/processed/human_evaluation_summary.csv
+!data/processed/human_eval_comparison.png
 !data/processed/lda_vs_bertopic_summary.csv
 !data/processed/comparison_lda_vs_bertopic.png
 !data/processed/lda_faq_reference.csv

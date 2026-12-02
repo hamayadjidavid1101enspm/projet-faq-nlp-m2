@@ -57,10 +57,10 @@ Pipeline collaboratif complet réunissant sur `main` les travaux de **David** (`
 
 | Méthode | Corpus / Split | Clusters (bruit) | NPMI (`c_npmi`) | Silhouette | NMI / ARI | FAQ générées |
 |---|---|---:|---:|---|---|---:|
-| **LDA (TF-IDF, `K*=28`)** *(`branche-DAVID`)* | `21 266` train (`26 586` tot.) | `28` (`0.0 %`) | `-0.0957` (`@10`) / `+0.0142` (`@5`) | `0.1298` *(TF-IDF)* / `0.8357` *(thèmes θ)* | `0.7018` / `0.4871` *(Pureté `0.6060`)* | `32` *(extractif MMR)* |
+| **LDA (TF-IDF, `K*=28`)** *(`branche-DAVID`)* | `21 266` train (`26 586` tot.) | `28` (`0.0 %`) | `-0.0957` (`@10`) / `+0.0142` (`@5`) | `0.1298` *(TF-IDF)* / `0.8357` *(thèmes θ)* | `0.7018` / `0.4871` *(Pureté `0.6060`)* | `32` *(extractif MMR, note hum. `4.23/5`)* |
 | **LDA (BoW, `K=28`)** *(`branche-DAVID`)* | `21 266` train | `28` (`0.0 %`) | `-0.0932` (`@10`) / **`+0.1015`** (`@5`) | `0.1446` *(TF-IDF)* | Non évalué *(étude ciblée BoW)* | Non extrait |
 | **TF-IDF + SVD + KMeans (`k=27`)** *(Baseline)* | `24 096` uniques | `27` (`0.0 %`) | Non évalué | `0.175` *(SVD/TF-IDF)* | `0.740` / `0.555` | Non extrait |
-| **BERTopic (`K=39`, split train)** *(`branche-KENZO`)* | `19 276` train (`24 096` uniques) | `39` (`6.5 %` bruit / `0.0 %` réaffecté) | **`+0.001`** *(Main)* / `-0.175` *(KeyBERT)* | **`0.731`** *(UMAP 5D)* / `0.677` *(réaff.)* | **`0.889`** / **`0.723`** | **`39`** *(RAG Gemini, fidélité moy. `0.894`)* |
+| **BERTopic (`K=39`, split train)** *(`branche-KENZO`)* | `19 276` train (`24 096` uniques) | `39` (`6.5 %` bruit / `0.0 %` réaffecté) | **`+0.001`** *(Main)* / `-0.175` *(KeyBERT)* | **`0.731`** *(UMAP 5D)* / `0.677` *(réaff.)* | **`0.889`** / **`0.723`** | **`39`** *(RAG Gemini `0.894`, note hum. **`4.38/5`**)* |
 | **BERTopic (`K=50`, corpus complet)** *(`branche-KENZO`)* | `24 096` uniques | `50` (`4.7 %` bruit) | Non évalué | `0.693` *(UMAP 5D)* | `0.867` / `0.664` | Non extrait |
 
 > **Rapport complet & analyse méthodologique** : [`docs/rapport_comparatif_lda_vs_bertopic.md`](docs/rapport_comparatif_lda_vs_bertopic.md) et [`notebooks/04_commun_comparaison_faq.ipynb`](notebooks/04_commun_comparaison_faq.ipynb).

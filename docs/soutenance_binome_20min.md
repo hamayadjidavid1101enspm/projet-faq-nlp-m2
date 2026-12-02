@@ -14,7 +14,7 @@
 | **5:30 – 9:00** | **David** (`branche-DAVID`) | Modélisation LDA, choix de `K*` & TF-IDF vs BoW | Grille `K ∈ {8..40}` -> **`K* = 28`** (`NPMI@10 = -0.0957`, `NMI = 0.7018`, `ARI = 0.4871`, `Pureté = 0.6060`), BoW `NPMI@5 = +0.1015`, `32` FAQ extractives, clusters ambigus (`20`, `17`, `14`). Visuels : `lda_k_optimization.png`, `lda_top_keywords.png`, `lda_pyldavis.html`. |
 | **9:00 – 12:30** | **Kenzo** (`branche-KENZO`) | Représentation sémantique & clustering BERTopic | Dédoublonnage (`24 096` uniques -> `19 276` train / `4 820` test), double encodage `embed_text`, `all-mpnet-base-v2` + UMAP 5D + HDBSCAN (`39` clusters, `6.5 %` bruit `-1`, **`NMI = 0.889`**, **`ARI = 0.723`**, **`26/27` intentions**). Visuel : `umap_topics_vs_intents.png`. |
 | **12:30 – 15:30** | **Kenzo** (`branche-KENZO`) | Pipeline RAG Gemini, règles & couverture dense | `5` sources intra-topic + Gemini (`39/39` réponses validées par `check_rules`, fidélité moy. **`0.894`**, `0` repli) + courbe sémantique (`99.7 %` à `0.30`, `83.3 %` bien servies). |
-| **15:30 – 18:00** | **Binôme** (`main`) | Comparaison unifiée, erreurs & architecture cible | Figure 4 panneaux (`comparison_lda_vs_bertopic.png`), preuve TF-IDF équivalente (`24.56 %` vs `23.87 %`), faille `#37777` corrigée en combinant RGPD `branche-DAVID` + BERTopic/RAG `branche-KENZO`. |
+| **15:30 – 18:00** | **Binôme** (`main`) | Comparaison unifiée, évaluation humaine & verdict | Figure 4 panneaux (`comparison_lda_vs_bertopic.png`), parité TF-IDF (`24.56 %` vs `23.87 %`), **évaluation humaine en aveugle (`32` fiches : `4.38/5` vs `4.23/5`, `0 %` hallucination)** et faille `#37777` corrigée en chaînant RGPD `branche-DAVID` + BERTopic/RAG `branche-KENZO`. |
 | **18:00 – 20:00** | **Binôme** | Démonstration en direct Streamlit | Lancement rapide de `scripts/app_test_lot_a.py` : test live RGPD sur un email bruité, onglet `LDA vs BERTopic` (comparateur concret par intention) et grille `Notation humaine`. |
 
 ---
@@ -24,7 +24,7 @@
 1. Ouvrir `scripts/app_test_lot_a.py` (`streamlit run scripts/app_test_lot_a.py`).
 2. **Onglet 1 (`Audit RGPD`)** : cliquer sur `Email bruité (EN)` puis `Analyser le texte` pour montrer en temps réel la suppression des en-têtes/citations, le masquage `[PERSON]` / `[ORDER_ID]` / `[PHONE]` / `[IBAN]` et l'audit à `0` fuite PII.
 3. **Onglet 4 (`LDA vs BERTopic`)** : montrer le graphique comparatif NMI/ARI/Couverture et sélectionner l'intention `cancel_order` ou `get_refund` dans le comparateur côte à côte pour opposer la question extractive LDA (`32` fiches) et la réponse structurée RAG Gemini (`39` fiches).
-4. **Onglet 5 (`Notation humaine`)** : présenter la grille unifiée de `71` paires complètes en mode aveugle.
+4. **Onglet 5 (`Notation humaine`)** : présenter les résultats réels des `32` fiches notées en aveugle (`16` LDA + `16` BERTopic + RAG : `4.38/5` vs `4.23/5`, `0 %` hallucination).
 
 ---
 

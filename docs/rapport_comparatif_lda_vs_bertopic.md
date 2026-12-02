@@ -14,7 +14,7 @@ Dans ce projet, nous avons conçu, implémenté et comparé deux pipelines compl
 1. **Approche classique (`branche-DAVID`)** : nous avons construit un pipeline de nettoyage structurel (validé sur emails réels Enron) et d'anonymisation RGPD hybride (Regex + NER `spaCy`), suivi d'une vectorisation TF-IDF / Bag-of-Words et d'un clustering **LDA** optimisé par grille (`K* = 28` thèmes actifs, `32` questions FAQ représentatives).
 2. **Approche moderne (`branche-KENZO`)** : nous avons encodé les tickets avec `sentence-transformers/all-mpnet-base-v2` (768 dimensions normalisées L2), réduit les vecteurs par **UMAP 5D**, découvert les thèmes via **HDBSCAN / BERTopic** (`39` clusters sur le jeu d'entraînement, `50` sur le corpus complet dédoublonné), puis généré `39` fiches FAQ via **RAG Gemini** encadrées par des règles anti-hallucination.
 
-**Conclusion principale :** Sur des tickets courts (`8,69` mots en moyenne), l'approche sémantique **BERTopic + RAG surpasse nettement LDA** en séparation thématique (`NMI = 0.889` contre `0.7018`, `ARI = 0.723` contre `0.4871`), en couverture d'intentions (`26 / 27` contre `22 / 27`) et en qualité de restitution (`39 / 39` réponses synthétisées à `0.894` de fidélité cosinus aux sources historiques, et `83.3 %` de questions test bien servies au seuil `0.30`). En revanche, **notre pipeline RGPD sur `branche-DAVID` assure une protection des données nettement supérieure** (validation sur `400` emails Enron réels et `0` fuite structurée sur Bitext, contre `2` numéros `#37777` non masqués conservés dans `data/processed/faq.csv` sur `branche-KENZO`), tout en fonctionnant **100 % sur CPU sans clé API externe** et sans rejeter d'outliers (`0 %` de bruit). L'architecture de production optimale consiste donc à enchaîner le prétraitement RGPD de `branche-DAVID` en amont de BERTopic + RAG de `branche-KENZO`.
+**Conclusion principale :** Sur des tickets courts (`8,69` mots en moyenne), l'approche sémantique **BERTopic + RAG surpasse nettement LDA** en séparation thématique (`NMI = 0.889` contre `0.7018`, `ARI = 0.723` contre `0.4871`), en couverture d'intentions (`26 / 27` contre `22 / 27`) et en qualité de restitution (`39 / 39` réponses synthétisées à `0.894` de fidélité cosinus aux sources historiques, `83.3 %` de questions test bien servies au seuil `0.30`, et une **note humaine moyenne en aveugle de `4.38 / 5` contre `4.23 / 5` sur `32` fiches évaluées avec `0.0 %` d'hallucination**). En revanche, **notre pipeline RGPD sur `branche-DAVID` assure une protection des données nettement supérieure** (validation sur `400` emails Enron réels et `0` fuite structurée sur Bitext, ainsi qu'une meilleure fidélité éditoriale aux placeholders normalisés `[ORDER_ID]` / `[PHONE]` en évaluation humaine : `4.69 / 5` contre `4.62 / 5` face aux balises `{{...}}` et aux `2` numéros `#37777` de `branche-KENZO`), tout en fonctionnant **100 % sur CPU sans clé API externe** et sans rejeter d'outliers (`0 %` de bruit). L'architecture de production optimale consiste donc à enchaîner le prétraitement RGPD de `branche-DAVID` en amont de BERTopic + RAG de `branche-KENZO`.
 
 ---
 
@@ -35,6 +35,7 @@ Nous avons exploité le **même jeu Bitext brut (`26 872` lignes, `5` colonnes :
 ### 2.2 Double représentation lexicale vs naturelle
 
 Nos expérimentations montrent l'importance d'adapter la représentation textuelle à chaque algorithme :
+
 - Pour **LDA (`branche-DAVID`)**, nous isolons une colonne normalisée `question_lda` (minuscules, sans stopwords ni balises `[PERSON]`/`[ORDER_ID]`) pour la matrice document-terme, tout en conservant `question` en casse naturelle pour l'affichage de la FAQ.
 - Pour **BERTopic (`branche-KENZO`)**, nous transformons les balises entre crochets `[ORDER_NUMBER]` en mots naturels (`order number` dans `embed_text`), afin d'éviter que le tokenizer du Transformer ne fragmente les crochets et ne biaise la similarité cosinus.
 
@@ -90,13 +91,24 @@ La figure synthétique issue de `notebooks/04_commun_comparaison_faq.ipynb` ([`c
 
 Ce double test tranche une question méthodologique majeure : **évaluées sur la même métrique TF-IDF lexicale, les `32` questions LDA (`24.56 %` à `0.30`) et les `39` questions BERTopic (`23.87 %` à `0.30`) obtiennent des scores quasiment identiques**. L'écart spectaculaire observé jusqu'à **`99.7 %`** (`83.3 %` à `0.60`) provient donc directement du mécanisme d'appariement sémantique `all-mpnet-base-v2` à l'inférence, avec un **point de fonctionnement optimal entre `0.50` et `0.60`** (`83.3 %` à `94.0 %` de couverture pour `85.6 %` à `87.9 %` de précision d'intention).
 
-### 4.3 Qualité des réponses (Extractif vs RAG Gemini + règles) et protocole de notation humaine
+### 4.3 Qualité des réponses et évaluation humaine en aveugle (`32` fiches)
 
-- **Approche classique (`branche-DAVID`)** : extraction directe de `32` questions représentatives diversifiées MMR associées à leurs **`32` réponses historiques Bitext anonymisées** (`data/processed/lda_faq_reference.csv`) — `0` hallucination possible par construction, mais sensibilité aux coquilles des tickets sources.
+- **Approche classique (`branche-DAVID`)** : extraction directe de `32` questions représentatives diversifiées MMR associées à leurs **`32` réponses historiques Bitext anonymisées** (`data/processed/lda_faq_reference.csv`) — `0` hallucination possible par construction, mais dépendance au style conversationnel des emails d'agents sources.
 - **Approche moderne (`branche-KENZO`)** : synthèse RAG via Gemini (`google-genai`, bascule multi-modèles Flash) à partir des `5` réponses historiques les plus proches dans le même topic :
   - **`39 / 39` réponses générées et validées** par `check_rules` (`0` repli extractif final, longueur entre `31` et `147` mots, moyenne `81.1` mots).
   - **Fidélité cosinus maximale aux sources** : moyenne **`0.894`** (médiane `0.903`, min `0.719`, max `0.973`, écart-type `0.054`).
-- **Grille d'évaluation humaine unifiée complète** : nous avons généré via `src/evaluation.py:create_human_evaluation_template` la grille comparative **`data/processed/human_evaluation_lda_vs_bertopic.csv`** réunissant l'intégralité des **`71` paires complètes `(question, réponse)`** (`32` historiques Bitext de LDA + `39` réponses RAG Gemini), prête pour la saisie des notes (`pertinence_1_5`, `fidelite_source_1_5`, `clarte_1_5`, `completude_1_5` et `hallucination_0_1`) depuis l'onglet dédié (*Notation humaine*, avec mode aveugle) de `scripts/app_test_lot_a.py`.
+- **Résultats de l'évaluation humaine en aveugle (`n = 32` fiches : `16` `LDA` + `16` `BERTopic + RAG`) :** nous avons réalisé l'évaluation humaine sur `32` paires équilibrées extraites de **`data/processed/human_evaluation_lda_vs_bertopic.csv`** (`71` paires complètes au total) depuis l'onglet dédié en mode aveugle de `scripts/app_test_lot_a.py` :
+
+| Méthode évaluée en aveugle | Fiches notées | Pertinence (`/5`) | Fidélité aux sources (`/5`) | Clarté (`/5`) | Complétude (`/5`) | Moyenne globale (`/5`) | Hallucinations (`0/1`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **LDA (extractif Bitext)** *(`LDA_FAQ_001..016`)* | `16` | `4.56` *(±0.51)* | **`4.69`** *(±0.60)* | `3.88` *(±0.62)* | `3.81` *(±1.05)* | `4.23 / 5` | **`0.0 %`** (`0 / 16`) |
+| **BERTopic + RAG Gemini** *(`BT_FAQ_001..016`)* | `16` | **`4.81`** *(±0.40)* | `4.62` *(±0.50)* | **`4.00`** *(±0.73)* | **`4.06`** *(±1.00)* | **`4.38 / 5`** | **`0.0 %`** (`0 / 16`) |
+| **Écart (`BERTopic + RAG` − `LDA`)** | `32` total | **`+0.25`** | `-0.06` | **`+0.12`** | **`+0.25`** | **`+0.14`** | `0.0 pt` |
+
+- **Enseignements qualitatifs de l'annotation humaine :**
+  1. **Supériorité de `BERTopic + RAG` en qualité FAQ (`4.38` vs `4.23 / 5`)** : la synthèse RAG élimine les formules conversationnelles type chat d'agent fréquentes dans les tickets bruts LDA (comme `LDA_FAQ_008`, `LDA_FAQ_009`, `LDA_FAQ_013` ou `LDA_FAQ_016`, qui renvoient vers un conseiller sans étapes autonomes) et fusionne efficacement plusieurs voies complémentaires (`BT_FAQ_008` combinant support + site, `BT_FAQ_011` sur les paiements), gagnant **`+0.25` point en pertinence** et **`+0.25` point en complétude**.
+  2. **Avantage de `LDA` en fidélité éditoriale (`4.69` vs `4.62 / 5`)** : le prétraitement `branche-DAVID` normalise les identifiants (`[ORDER_ID]`, `[PHONE]`, `[URL]`), alors que les synthèses RAG de `branche-KENZO` conservent encore des accolades doubles brutes (`{{Currency Symbol}}`, `{{Settings}}`, `{{Date Range}}`, `{{Account Type}}`) issues des modèles Bitext non nettoyés en amont.
+  3. **Absence totale d'hallucination (`0.0 %`)** : aucun fait inventé ni chiffre aberrant n'a été relevé sur les `32` fiches évaluées (`check_rules` bloque efficacement les dérives RAG, y compris pour des cas riches comme *Cash on Delivery* et *cryptocurrencies* vérifiés dans le corpus source).
 
 ---
 
@@ -127,6 +139,7 @@ Sur **Enron**, nous montrons que les expressions régulières seules laissent pa
 | **Nettoyage emails réels & RGPD** | **Pipeline `branche-DAVID`** (`src/preprocessing.py`) | Validé sur `400` emails Enron (`1 094` en-têtes, `1 059` `PERSON`) et `0` fuite structurée sur `26 586` tickets Bitext. |
 | **Découverte de thèmes & clustering** | **BERTopic `branche-KENZO`** (`all-mpnet-base-v2` + UMAP + HDBSCAN) | Gain net sur textes courts (`NMI = 0.889` vs `0.7018`, `ARI = 0.723` vs `0.4871`, `26/27` intentions). |
 | **Génération & ancrage des réponses** | **RAG Gemini + `check_rules` (`branche-KENZO`)** | `39/39` réponses validées, fidélité moyenne `0.894`, repli extractif garanti. |
+| **Évaluation humaine en aveugle (`32` fiches)** | **BERTopic + RAG (`branche-KENZO`)** | **`4.38 / 5`** contre `4.23 / 5` (`Pertinence 4.81`, `Complétude 4.06`, `0 %` hallucination) ; LDA reste devant en normalisation RGPD (`Fidélité 4.69` vs `4.62`). |
 | **Environnement CPU hors-ligne / sans API** | **LDA (`branche-DAVID`)** (`scripts/app_test_lot_a.py`) | Exécution locale `0 Mo réseau`, interprétable (`pyLDAvis`) et sans perte de données (`0 %` outliers). |
 
 **Architecture cible de production :** nous recommandons d'enchaîner **`EmailTicketPreprocessor` (`branche-DAVID`) -> `all-mpnet-base-v2` + BERTopic -> RAG Gemini + `check_rules` (`branche-KENZO`) -> validation humaine finale sur la grille unifiée**.
