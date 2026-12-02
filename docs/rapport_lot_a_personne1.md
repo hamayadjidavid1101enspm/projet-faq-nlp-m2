@@ -1,42 +1,42 @@
-# Dossier Technique & Préparation Soutenance — Prétraitement RGPD & Clustering LDA
+# Dossier Technique — Volet Prétraitement RGPD & Clustering LDA (`branche-DAVID`)
 
 > **Projet 1 (Master 2 DSC 5)** : Génération automatique de FAQ à partir de communications historiques  
-> **Branche Git** : `personne-1` (`SEED = 42`)  
+> **Branche Git** : `branche-DAVID` (intégrée dans `main`, `SEED = 42`)  
 > **Sources vérifiées** : sorties exécutées de `notebooks/01_personne1_preprocessing_eda.ipynb` et `notebooks/02_personne1_lda_clustering.ipynb`
 
 ---
 
-## 1. Synthèse exécutive (prête pour le rapport)
+## 1. Synthèse exécutive
 
-1. **Validation RGPD sur emails réels (Enron)** : sur `400` emails réels nettoyés (`spacy:en_core_web_sm`), le pipeline a supprimé `1 094` en-têtes SMTP, `450` blocs cités/transférés, `49` signatures et `2` mentions légales, puis masqué `1 059` personnes (`PERSON`), `1 000` organisations (`ORG`), `255` entités géopolitiques (`GPE`), `32` lieux (`LOC`), `128` numéros de téléphone, `67` URLs, `50` emails et `3` IBAN. L'audit post-anonymisation relève **`2` téléphones résiduels** (`0` email, `0` IBAN, `0` IP résiduel), illustrant l'intérêt d'un contrôle humain sur des formats hétérogènes.
-2. **Corpus commun anonymisé (Bitext Customer Support)** : `26 872` tickets analysés (`11` catégories, `27` intentions, longueur moyenne `8,69` mots / `46,89` caractères), normalisés puis filtrés des lignes à `question_lda` vide (`286` lignes) pour produire **`26 586` paires** strictement découpées en **`21 266` train (80 %)** et **`5 320` test (20 %)** stratifiés par intention, avec **`0` fuite PII résiduelle** (`42 814` placeholders Bitext normalisés, `1 618` `PERSON`, `516` `id_number`, `55` `email`, `5` `url`, `1` `phone`).
-3. **Clustering LDA optimal ($K^* = 28$)** : la grille $K \in \{8, 12, 16, 20, 24, 28, 32, 36, 40\}$ sélectionne **$K^* = 28$** (score composite maximal `0.9105`), très proche des `27` intentions réelles du jeu de données, avec `28/28` clusters actifs (`NPMI@10 = -0.0957`, `NPMI@5 = 0.0142`, `Silhouette TF-IDF cosinus = 0.1298`, `Silhouette espace thèmes = 0.8357`, `ARI = 0.4871`, `NMI = 0.7018`, `Pureté = 0.6060`).
-4. **Comparaison TF-IDF vs Bag-of-Words ($K = 28$)** : sur comptages bruts (`BoW`), la cohérence courte `NPMI@5` passe de `0.0142` à **`0.1015`** et la perplexité chute de `202.87` à **`66.74`**, confirmant la théorie probabiliste de Dirichlet-Multinomiale de LDA tout en validant l'exigence TF-IDF du sujet.
-5. **FAQ extraite & couverture sur le jeu de test (`5 320` tickets)** : **`32` questions représentatives** diversifiées par MMR couvrent `24,08 %` du test dès le seuil cosinus lexical `0.30` (`12,78 %` à `0.40`, `6,22 %` à `0.50`).
+1. **Validation RGPD sur emails réels (Enron)** : sur `400` emails réels nettoyés (`spacy:en_core_web_sm`), notre pipeline a supprimé `1 094` en-têtes SMTP, `450` blocs cités/transférés, `49` signatures et `2` mentions légales, puis masqué `1 059` personnes (`PERSON`), `1 000` organisations (`ORG`), `255` entités géopolitiques (`GPE`), `32` lieux (`LOC`), `128` numéros de téléphone, `67` URLs, `50` emails et `3` IBAN. L'audit post-anonymisation relève **`2` téléphones résiduels** (`0` email, `0` IBAN, `0` IP résiduel), démontrant la nécessité d'un contrôle humain sur des formats hétérogènes.
+2. **Corpus commun anonymisé (Bitext Customer Support)** : nous avons analysé `26 872` tickets (`11` catégories, `27` intentions, longueur moyenne `8,69` mots / `46,89` caractères), puis filtré les lignes à `question_lda` vide (`286` lignes) pour produire **`26 586` paires** découpées en **`21 266` train (80 %)** et **`5 320` test (20 %)** stratifiés par intention, avec **`0` fuite PII résiduelle** (`42 814` placeholders Bitext normalisés, `1 618` `PERSON`, `516` `id_number`, `55` `email`, `5` `url`, `1` `phone`).
+3. **Clustering LDA optimal (`K* = 28`)** : l'exploration sur la grille `K ∈ {8, 12, 16, 20, 24, 28, 32, 36, 40}` sélectionne **`K* = 28`** (score composite maximal `0.9105`), très proche des `27` intentions réelles du jeu de données, avec `28/28` clusters actifs (`NPMI@10 = -0.0957`, `NPMI@5 = 0.0142`, `Silhouette TF-IDF cosinus = 0.1298`, `Silhouette espace thèmes θ = 0.8357`, `ARI = 0.4871`, `NMI = 0.7018`, `Pureté = 0.6060`).
+4. **Comparaison TF-IDF vs Bag-of-Words (`K = 28`)** : sur comptages bruts (`BoW`), la cohérence courte `NPMI@5` progresse de `0.0142` à **`0.1015`** et la perplexité chute de `202.87` à **`66.74`**, confirmant la formulation probabiliste Dirichlet-Multinomiale de LDA.
+5. **FAQ extraite & couverture sur le jeu de test (`5 320` tickets)** : nous avons extrait **`32` questions représentatives** diversifiées par MMR couvrant `24,08 %` du jeu de test dès le seuil cosinus lexical `0.30` (`12,78 %` à `0.40`, `6,22 %` à `0.50`, `3,48 %` à `0.60`).
 
 ---
 
-## 2. Résultats complets du sweep $K$ (TF-IDF + LDA)
+## 2. Résultats complets de la recherche de `K` (TF-IDF + LDA)
 
-| $K$ | `mean_npmi` ($\text{NPMI}@10$) | `mean_npmi_top5` | Silhouette TF-IDF (cosinus) | Silhouette thèmes $\theta$ | Perplexité | Clusters actifs | Score composite |
+| K | `mean_npmi` (`NPMI@10`) | `mean_npmi_top5` | Silhouette TF-IDF (cosinus) | Silhouette thèmes θ | Perplexité | Clusters actifs | Score composite |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 8 | -0.2345 | -0.0834 | 0.1109 | **0.8652** | **172.26** | 8 | 0.2312 |
 | 12 | -0.2278 | -0.1532 | 0.0598 | 0.8164 | 205.90 | 12 | 0.0291 |
 | 16 | -0.1754 | -0.0375 | 0.1053 | 0.8286 | 196.55 | 16 | 0.4615 |
 | 20 | -0.1408 | -0.0376 | 0.1195 | 0.8407 | 193.13 | 20 | 0.6753 |
 | 24 | -0.1396 | -0.0290 | 0.1190 | 0.8227 | 213.61 | 24 | 0.6784 |
-| **28 ($K^*$)** | **-0.0957** | 0.0142 | 0.1284 | 0.8347 | 202.87 | **28** | **0.9105** |
+| **28 (`K*`)** | **-0.0957** | 0.0142 | 0.1284 | 0.8347 | 202.87 | **28** | **0.9105** |
 | 32 | -0.1004 | **0.0208** | 0.1254 | 0.8089 | 221.37 | 32 | 0.8767 |
-| 36 ($K^*_{\text{BoW}}$) | -0.1136 | 0.0154 | 0.1423 | 0.8050 | 238.39 | 36 | 0.8962 |
+| 36 (`K*_BoW`) | -0.1136 | 0.0154 | 0.1423 | 0.8050 | 238.39 | 36 | 0.8962 |
 | 40 | -0.1408 | 0.0057 | **0.1482** | 0.8131 | 242.46 | 40 | 0.8049 |
 
-> *(Au fit final `max_iter=35` à $K^*=28$, on obtient `Silhouette TF-IDF = 0.1298` et `Silhouette thèmes = 0.8357` ; comparé à `BoW` au même $K=28$ : `mean_npmi = -0.0932`, `mean_npmi_top5 = 0.1015`, `Silhouette TF-IDF = 0.1446`, `Perplexité = 66.74`.)*
+> *Au modèle final réentraîné (`max_iter=35`) à `K* = 28`, nous obtenons `Silhouette TF-IDF = 0.1298` et `Silhouette thèmes θ = 0.8357`. Comparé à `BoW` au même `K = 28` : `mean_npmi = -0.0932`, `mean_npmi_top5 = 0.1015`, `Silhouette TF-IDF = 0.1446`, `Perplexité = 66.74`.*
 
 ---
 
-## 3. Interprétation métier des 28 thèmes LDA ($K^* = 28$)
+## 3. Interprétation métier des 28 thèmes LDA (`K* = 28`)
 
-| Cluster | Effectif (%) | Catégorie dominante (Pureté) | Intention dominante (Pureté) | NPMI thème | Thème métier proposé (pour le rapport) |
+| Cluster | Effectif (%) | Catégorie dominante (Pureté) | Intention dominante (Pureté) | NPMI thème | Thème métier identifié |
 | ---: | ---: | --- | --- | ---: | --- |
 | **12** | 1 675 (7,88 %) | `ORDER` (0.9719) | `cancel_order` (0.4460) | -0.0514 | Annulation et modification de commande |
 | **23** | 1 399 (6,58 %) | `REFUND` (0.9421) | `get_refund` (0.5225) | -0.0003 | Demande et suivi de remboursement |
@@ -71,7 +71,7 @@
 
 ## 4. Les 32 questions représentatives de la FAQ LDA
 
-| ID FAQ | Cluster | Prob. | Question représentative extraite |
+| ID FAQ | Cluster | Prob. θ | Question représentative extraite |
 | --- | ---: | ---: | --- |
 | `LDA_FAQ_001` | 0 | 0.5998 | `I need to download my invoice [ID_NUMBER], can you help me?` |
 | `LDA_FAQ_002` | 1 | 0.6758 | `how do I check how long it takes for the product to arrive?` |
@@ -114,18 +114,18 @@
    - **Cluster 20** (`intent_purity = 0.2916`) : mélange `edit_account` (212), `switch_account` (193) et `delete_account` (182) parce que le mot dominant `account` domine sans distinguer l'action fine sur des tickets courts (`~8,7` mots).
    - **Cluster 17** (`intent_purity = 0.3063`) : regroupe `payment_issue` (68), `track_refund` (36) et `delivery_options` (33) via du bruit lexical (`don`, `solve`, `experience`).
    - **Cluster 14** (`intent_purity = 0.3409`) : mélange `delete_account` (105), `switch_account` (73) et `create_account` (46).
-2. **Faiblesses de l'extraction non supervisée et de la qualité brute Bitext** :
-   - Sur certains tickets, des coquilles d'origine survivent (`aq` dans `LDA_FAQ_022`, `porocessed` et `Currency Symbol[AMOUNT]` dans `LDA_FAQ_028`), et certains clusters captent du registre familier/argotique (`wanna`, `goddamn`, `fucking` dans les clusters `6` et `19`).
-   - La couverture lexicale TF-IDF (`24,08 %` à `0.30`) sous-estime la vraie couverture sémantique car deux formulations synonymes sans mots communs ne matchent pas sans embeddings (ce qui motivera la comparaison avec BERTopic en Notebook `04`).
+2. **Limites de l'extraction non supervisée et de la qualité brute Bitext** :
+   - Sur certains tickets, des coquilles d'origine survivent (`aq` dans `LDA_FAQ_022`, `porocessed` et `Currency Symbol[AMOUNT]` dans `LDA_FAQ_028`), et certains clusters captent du registre familier (`wanna`, `goddamn`, `fucking` dans les clusters `6` et `19`).
+   - La couverture lexicale TF-IDF (`24,08 %` à `0.30`) sous-estime la vraie couverture sémantique car deux formulations synonymes sans mots communs ne matchent pas sans embeddings (ce qui est démontré par notre comparaison avec BERTopic sur `main`).
 3. **Limites d'anonymisation & RGPD observées sur Enron** :
    - `2` numéros de téléphone résiduels restent détectés après passage sur Enron (`total_residual_pii_hits = 2`), et dans `ENRON_00002`, l'entête inline propriétaire de Lotus/Enron (`Melissa Hughes <...> on 10/01/99 ... To: ... cc: ... Subject: ...`) n'étant pas préfixé par `On ... wrote:`, son bloc cité reste dans le corps (bien que les noms propres et emails aient bien été masqués).
-   - Conséquence RGPD : une validation humaine avant publication publique de la FAQ reste indispensable pour éviter toute fuite par quasi-identifiant métier.
+   - Conséquence RGPD : nous maintenons une revue humaine avant publication publique de la FAQ afin d'éviter toute fuite par quasi-identifiant métier.
 
 ---
 
-## 6. Trame prête pour vos ~10 min de soutenance (Prétraitement & LDA)
+## 6. Synthèse de présentation (Volet Prétraitement RGPD & LDA)
 
-1. **Problématique & Jeu de données (2 min)** : Enron (emails réels bruités) + Bitext (`26 586` tickets nettoyés, split `80/20` figé à `SEED=42`). Figure à projeter : `eda_bitext_overview.png`.
-2. **Pipeline RGPD & Anonymisation (2 min 30)** : ordre critique `Structure -> Regex -> NER spaCy (casse conservée) -> question_lda` ; avant/après Enron (`1 094` headers, `450` quotes, `49` signatures, `1 059` `PERSON`) et transparence sur les `2` résidus Enron vs `0` sur Bitext.
-3. **Méthodologie LDA & Choix de $K^*$ (3 min)** : recherche de $K^*=28$ (`lda_k_optimization.png`), comparaison honnête **TF-IDF vs BoW** (`lda_tfidf_vs_bow.png`), interprétation via `lda_top_keywords.png`, `lda_topic_category_heatmap.png` et démo interactive rapide sur `lda_pyldavis.html`.
-4. **FAQ & Analyse critique (2 min 30)** : 32 questions diversifiées MMR, couverture test, clusters ambigus (`20`, `17`, `14`) et limites du sac de mots qui justifient le passage au Lot B (**BERTopic + RAG**) de votre binôme.
+1. **Problématique & Jeu de données** : nous avons évalué Enron (emails réels bruités) et Bitext (`26 586` tickets nettoyés, split `80/20` figé à `SEED=42`), illustrés par `eda_bitext_overview.png`.
+2. **Pipeline RGPD & Anonymisation** : nous appliquons l'ordre strict `Structure -> Regex -> NER spaCy (casse conservée) -> question_lda` et présentons l'audit avant/après sur Enron (`1 094` en-têtes, `450` citations, `49` signatures, `1 059` `PERSON`) face au résultat `0` fuite sur Bitext.
+3. **Méthodologie LDA & Choix de `K*`** : nous justifions le choix de `K* = 28` (`lda_k_optimization.png`), présentons la comparaison **TF-IDF vs BoW** (`lda_tfidf_vs_bow.png`), puis interprétons les thèmes via `lda_top_keywords.png`, `lda_topic_category_heatmap.png` et `lda_pyldavis.html`.
+4. **FAQ & Analyse critique** : nous analysons nos `32` questions diversifiées MMR, la couverture sur test, les clusters ambigus (`20`, `17`, `14`) et les limites du modèle sac de mots qui motivent le couplage avec l'approche sémantique BERTopic + RAG (`branche-KENZO`).

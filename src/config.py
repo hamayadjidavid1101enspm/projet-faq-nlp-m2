@@ -63,7 +63,7 @@ class ProjectPaths:
             folder.mkdir(parents=True, exist_ok=True)
 
 
-# Contrat de schéma commun entre Personne 1 (Lot A) et Personne 2 (Lot B)
+# Contrat de schéma commun entre branche-DAVID (LDA) et branche-KENZO (BERTopic + RAG)
 COMMON_CORPUS_COLUMNS: Tuple[str, ...] = (
     "ticket_id",
     "question",       # Texte anonymisé lisible (casse/ponctuation conservées pour BERTopic & RAG)
