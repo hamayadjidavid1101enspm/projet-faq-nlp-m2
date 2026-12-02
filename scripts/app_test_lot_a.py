@@ -1375,27 +1375,37 @@ def render_tab_human_eval() -> None:
                 r["faq_id"]: f"{'✓' if bool(rated_mask.loc[idx]) else '○'} {r['faq_id']} — {str(r['faq_question'])[:62]}"
                 for idx, r in view_df.iterrows()
             }
+            if "_human_eval_pending_id" in st.session_state:
+                pending_id = st.session_state.pop("_human_eval_pending_id")
+                if pending_id in options:
+                    st.session_state["human_eval_selected_id"] = pending_id
+                    st.session_state["human_eval_nav_box"] = pending_id
+
             cur_id = st.session_state.get("human_eval_selected_id")
             if cur_id not in options:
                 cur_id = options[0]
+                st.session_state["human_eval_selected_id"] = cur_id
+            if st.session_state.get("human_eval_nav_box") not in options:
+                st.session_state["human_eval_nav_box"] = cur_id
 
             nav_c1, nav_c2, nav_c3 = st.columns([0.8, 3.4, 0.8], vertical_alignment="bottom")
             cur_pos = options.index(cur_id)
             with nav_c1:
                 if st.button("Précédente", icon=":material/chevron_left:", disabled=cur_pos == 0, width="stretch"):
-                    st.session_state["human_eval_selected_id"] = options[cur_pos - 1]
+                    st.session_state["_human_eval_pending_id"] = options[cur_pos - 1]
                     st.rerun()
             with nav_c2:
                 selected_id = st.selectbox(
                     "Fiche à évaluer",
                     options,
-                    index=cur_pos,
                     format_func=lambda x: label_lookup[x],
+                    key="human_eval_nav_box",
                 )
                 st.session_state["human_eval_selected_id"] = selected_id
+                cur_pos = options.index(selected_id)
             with nav_c3:
                 if st.button("Suivante", icon=":material/chevron_right:", disabled=cur_pos >= len(options) - 1, width="stretch"):
-                    st.session_state["human_eval_selected_id"] = options[cur_pos + 1]
+                    st.session_state["_human_eval_pending_id"] = options[cur_pos + 1]
                     st.rerun()
 
         row_idx = human_df.index[human_df["faq_id"] == selected_id][0]
@@ -1475,7 +1485,7 @@ def render_tab_human_eval() -> None:
                 human_df.at[row_idx, "commentaire_evaluateur"] = s_comm.strip()
                 save_human_eval_df(human_df)
                 if cur_pos < len(options) - 1:
-                    st.session_state["human_eval_selected_id"] = options[cur_pos + 1]
+                    st.session_state["_human_eval_pending_id"] = options[cur_pos + 1]
                 st.toast(f"Note enregistrée pour {selected_id}.", icon=":material/check_circle:")
                 st.rerun()
 
