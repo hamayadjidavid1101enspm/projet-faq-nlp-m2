@@ -16,10 +16,13 @@ import pandas as pd
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
-from src.embedding import load_embedding_model  # noqa: E402
+from bertopic_views import match_query_to_bertopic_faq  # noqa: E402
 from src.preprocessing_p2 import clean_text, embed_text  # noqa: E402
 from src.rag import generate_answer, load_api_env  # noqa: E402
 
@@ -45,7 +48,12 @@ QUICK_EXAMPLES = {
 
 @st.cache_resource(show_spinner="Chargement du modèle d'embeddings (all-mpnet-base-v2)...")
 def get_embedder():
-    return load_embedding_model(MODEL_NAME)
+    try:
+        from src.embedding import load_embedding_model
+
+        return load_embedding_model(MODEL_NAME)
+    except Exception:
+        return None
 
 
 @st.cache_data(show_spinner=False)
@@ -169,9 +177,15 @@ def main() -> None:
                 st.write("**`embed_text` :**", f"`{embedded_str}`")
 
             model = get_embedder()
-            faq_vecs = compute_faq_vectors(faq_df)
-            q_vec = model.encode([embedded_str], normalize_embeddings=True)[0]
-            sims = faq_vecs @ q_vec
+            if model is not None:
+                faq_vecs = compute_faq_vectors(faq_df)
+                q_vec = model.encode([embedded_str], normalize_embeddings=True)[0]
+                sims = faq_vecs @ q_vec
+            else:
+                st.caption("Mode hors-ligne sans `sentence-transformers` : appariement TF-IDF hybride sur les fiches BERTopic.")
+                bt_res, _, _ = match_query_to_bertopic_faq(question_input, faq_df, top_k=len(faq_df))
+                score_by_topic = dict(zip(bt_res["topic"], bt_res["similarite_bertopic"]))
+                sims = np.array([float(score_by_topic.get(t, 0.0)) for t in faq_df["topic"]])
             top_indices = np.argsort(-sims)[:top_k]
 
             best_idx = int(top_indices[0])

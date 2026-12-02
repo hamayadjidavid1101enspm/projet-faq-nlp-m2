@@ -1,11 +1,13 @@
-"""Interface interactive locale (0 Mo réseau) — Anonymisation RGPD & Clustering LDA.
+"""Plateforme interactive unifiée — RGPD, Clustering Classique (LDA) & Moderne (BERTopic + RAG).
 
-Permet de tester interactivement :
-1. Le nettoyage et l'anonymisation RGPD sur un email ou une question (EN ou FR),
-   ainsi que la correspondance avec les 32 FAQ réelles extraites du Notebook 02.
-2. L'entraînement complet du pipeline (EmailTicketPreprocessor -> LDAClusterPipeline -> FAQ)
-   sur un mini-corpus français de 24 tickets ou un fichier CSV personnalisé.
-3. Les résultats complets et graphiques interactifs issus des Notebooks 01 et 02.
+Réunit sur une interface cohérente (modes Clair et Sombre) :
+1. Test en direct sur email/question (EN ou FR) : audit RGPD (`branche-DAVID`),
+   double prétraitement et correspondance côte à côte LDA (`32` FAQ) vs BERTopic + RAG (`39` FAQ).
+2. Résultats complets LDA (`branche-DAVID` : `K*=28`, TF-IDF vs BoW, 32 FAQ et figures).
+3. Résultats complets BERTopic + RAG (`branche-KENZO` : `K=39`, grille HDBSCAN, UMAP 2D, 39 fiches).
+4. Comparaison unifiée `LDA vs BERTopic` intégrant vos `32` évaluations humaines en aveugle.
+5. Banc interactif de notation humaine (`71` paires complètes).
+6. Labo d'entraînement en direct sur mini-corpus français (24 tickets) ou fichier CSV importé.
 
 Lancement :
     streamlit run scripts/app_test_lot_a.py
@@ -16,6 +18,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -29,9 +32,19 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
+from bertopic_views import (  # noqa: E402
+    build_human_eval_summary_chart,
+    get_bertopic_backend_label,
+    load_bertopic_artifacts,
+    render_bertopic_single_match_panel,
+    render_tab_bertopic,
+)
 from src.config import SEED  # noqa: E402
 from src.data_loader import assign_train_test_split  # noqa: E402
 from src.evaluation import compute_faq_coverage  # noqa: E402
@@ -41,6 +54,8 @@ from src.preprocessing import (  # noqa: E402
     FRENCH_STOP_WORDS,
     audit_residual_pii,
 )
+from src.preprocessing_p2 import clean_text as bt_clean_text, embed_text as bt_embed_text  # noqa: E402
+from src.rag import load_api_env  # noqa: E402
 
 NB01_PATH = PROJECT_ROOT / "notebooks" / "01_personne1_preprocessing_eda.ipynb"
 NB02_PATH = PROJECT_ROOT / "notebooks" / "02_personne1_lda_clustering.ipynb"
@@ -73,6 +88,10 @@ QUICK_EXAMPLES: dict[str, tuple[str, str]] = {
     "Question support (EN)": (
         "Anglais (EN)",
         "How can I download my monthly invoice and update my shipping address?",
+    ),
+    "Annulation commande (EN)": (
+        "Anglais (EN)",
+        "I need to cancel my order #984512 immediately and check my refund policy.",
     ),
     "Email support client (FR)": (
         "Français (FR)",
@@ -342,82 +361,114 @@ def build_topic_bar_chart(topics_df: pd.DataFrame, max_rows: int = 12) -> alt.Ch
     )
 
 
-def render_sidebar(metrics: dict, faq_count: int) -> tuple[float, int]:
-    """Affiche la barre latérale avec paramètres globaux et synthèse pipeline."""
+def render_sidebar(
+    metrics: dict,
+    faq_count: int,
+    bt_faq_count: int,
+    has_gemini_key: bool,
+) -> tuple[float, float, int]:
+    """Affiche la barre latérale avec paramètres des deux pipelines et synthèse contexte."""
     with st.sidebar:
         st.markdown("### :material/tune: Paramètres & contexte")
-        st.caption("Pipeline RGPD & Clustering LDA (`SEED = 42`).")
+        st.caption("Plateforme unifiée `main` · `SEED = 42` (LDA + BERTopic/RAG).")
 
         faq_threshold = st.slider(
-            "Seuil de couverture FAQ",
+            "Seuil TF-IDF (LDA)",
             min_value=0.10,
             max_value=0.60,
             value=0.30,
             step=0.05,
-            help="Seuil de similarité cosinus TF-IDF minimal pour considérer une requête couverte.",
+            help="Seuil de similarité cosinus TF-IDF minimal pour les 32 FAQ LDA.",
+        )
+        bt_backend_lbl, is_dense_bt = get_bertopic_backend_label()
+        bt_threshold = st.slider(
+            "Seuil matching (BERTopic)",
+            min_value=0.15,
+            max_value=0.85,
+            value=0.50 if is_dense_bt else 0.25,
+            step=0.05,
+            help="Seuil appliqué aux 39 fiches BERTopic + RAG (adapté au moteur actif).",
         )
         top_k_faq = st.slider(
-            "Suggestions FAQ affichées",
+            "Suggestions FAQ affichées (Top-K)",
             min_value=1,
             max_value=5,
             value=3,
         )
 
         with st.container(border=True):
-            st.markdown("**:material/account_tree: Chaîne de traitement**")
-            st.caption("1. Nettoyage structurel emails & anonymisation PII")
-            st.caption("2. Normalisation lexicale (`question_lda`)")
-            st.caption(f"3. LDA (`K* = {metrics.get('n_topics', 28)}`) & extraction de {faq_count} FAQ")
+            st.markdown("**:material/account_tree: Deux pipelines intégrés**")
+            st.caption(f"• `branche-DAVID` : RGPD hybride + LDA (`K*={metrics.get('n_topics', 28)}`, {faq_count} FAQ)")
+            st.caption(f"• `branche-KENZO` : BERTopic + RAG Gemini (`K=39`, {bt_faq_count} FAQ)")
+            st.caption(f"• Moteur BERTopic : `{bt_backend_lbl}`")
+            st.caption(f"• Clé `GEMINI_API_KEY` : `{'Détectée' if has_gemini_key else 'Hors-ligne (fiches pré-générées)'}`")
 
-        st.badge("Hors-ligne · 0 Mo réseau", icon=":material/verified_user:", color="green")
-        has_unified = (PROCESSED_DIR / "faq.csv").exists()
-        branch_label = "main (LDA + BERTopic/RAG)" if has_unified else "branche-DAVID (LDA)"
-        st.caption(f"Branche : `{branch_label}` · Modèles chargés depuis les artefacts exécutés.")
-        return float(faq_threshold), int(top_k_faq)
+        st.badge("Plateforme complète prête (0 Mo requis)", icon=":material/verified_user:", color="green")
+        return float(faq_threshold), float(bt_threshold), int(top_k_faq)
 
 
-def render_kpi_strip(metrics: dict, faq_count: int) -> None:
-    """Affiche les 5 KPI principaux alignés sur une seule rangée homogène."""
+def render_kpi_strip(metrics: dict, faq_count: int, bt_arts: dict) -> None:
+    """Affiche les 5 KPI exécutifs couvrant corpus, LDA, BERTopic, RAG et notation humaine."""
     purity = metrics.get("external_metrics", {}).get("purity", 0.6060)
-    nmi = metrics.get("external_metrics", {}).get("nmi", 0.7018)
+    nmi_lda = metrics.get("external_metrics", {}).get("nmi", 0.7018)
+    bt_faq_df = bt_arts.get("faq_df", pd.DataFrame())
+    cov_df = bt_arts.get("cov_df", pd.DataFrame())
+    human_sum = bt_arts.get("human_summary_df", pd.DataFrame())
+
+    bt_count = len(bt_faq_df) if not bt_faq_df.empty else 39
+    bt_intents = int(bt_faq_df["intent_dominant"].nunique()) if not bt_faq_df.empty else 26
+    mean_fid = float(bt_faq_df["fidélité_max_cos"].mean()) if not bt_faq_df.empty and "fidélité_max_cos" in bt_faq_df.columns else 0.894
+    cov_05 = cov_df[cov_df["seuil"] == 0.5] if not cov_df.empty else pd.DataFrame()
+    cov_05_txt = f"{cov_05['couverture_%'].iloc[0]} %" if not cov_05.empty else "94.0 %"
+
+    hum_val = "0 / 71"
+    hum_delta = "En attente de notes"
+    if not human_sum.empty and "Moyenne globale (/5)" in human_sum.columns:
+        lda_r = human_sum[human_sum["Méthode"].str.contains("LDA", na=False)]
+        bt_r = human_sum[human_sum["Méthode"].str.contains("BERTopic", na=False)]
+        if not lda_r.empty and not bt_r.empty:
+            n_tot = int(human_sum["Fiches notées"].sum())
+            hum_val = f"{bt_r['Moyenne globale (/5)'].iloc[0]:.2f} vs {lda_r['Moyenne globale (/5)'].iloc[0]:.2f}"
+            hum_delta = f"n={n_tot} fiches · 0 % halluc."
+
     cols = st.columns(5, gap="small")
 
     cols[0].metric(
-        "Corpus train",
-        f"{metrics.get('n_documents', 21266):,}".replace(",", " "),
-        delta="5 320 test (20 %)",
+        "Corpus Bitext",
+        "26 872",
+        delta="27 intentions · SEED 42",
         delta_color="off",
         delta_arrow="off",
         border=True,
     )
     cols[1].metric(
-        "Thèmes optimaux K*",
-        str(metrics.get("n_topics", 28)),
-        delta=f"{metrics.get('n_active_clusters', 28)}/{metrics.get('n_topics', 28)} actifs",
+        "LDA (branche-DAVID)",
+        f"{metrics.get('n_topics', 28)} th. · {faq_count} FAQ",
+        delta=f"NMI {nmi_lda:.3f} · Pureté {purity:.3f}",
         delta_color="off",
         delta_arrow="off",
         border=True,
     )
     cols[2].metric(
-        "NPMI@10 (TF-IDF)",
-        f"{metrics.get('mean_npmi', -0.0957):.4f}",
-        delta=f"BoW : {metrics.get('bow_comparison_same_k', {}).get('mean_npmi_top5', 0.1015):.4f}",
+        "BERTopic (branche-KENZO)",
+        f"{bt_count} th. · {bt_count} FAQ",
+        delta=f"NMI 0.889 · {bt_intents}/27 intents",
         delta_color="off",
         delta_arrow="off",
         border=True,
     )
     cols[3].metric(
-        "Pureté clusters",
-        f"{purity:.4f}",
-        delta=f"NMI : {nmi:.4f}",
+        "Couverture & RAG",
+        f"{cov_05_txt} @0.50",
+        delta=f"Fidélité RAG {mean_fid:.3f} · 0 repli",
         delta_color="off",
         delta_arrow="off",
         border=True,
     )
     cols[4].metric(
-        "FAQ extraites",
-        str(faq_count),
-        delta="24,08 % @0.30",
+        "Note humaine (/5)",
+        hum_val,
+        delta=hum_delta,
         delta_color="off",
         delta_arrow="off",
         border=True,
@@ -441,15 +492,23 @@ def render_pii_breakdown(metrics_dict: dict) -> None:
             )
 
 
-def render_tab_single(faq_df: pd.DataFrame, faq_threshold: float, top_k_faq: int) -> None:
-    """Onglet 1 : Audit RGPD unitaire et correspondance contre les 32 FAQ du Notebook 02."""
+def render_tab_single(
+    faq_df: pd.DataFrame,
+    faq_threshold: float,
+    bt_threshold: float,
+    top_k_faq: int,
+    comp_arts: dict,
+    bt_arts: dict,
+    has_gemini_key: bool,
+) -> None:
+    """Onglet 1 : Test simultané sur email/question (RGPD · LDA · BERTopic + RAG)."""
     st.markdown(
-        "Testez un **email brut ou une question support** pour observer le masquage RGPD "
-        "et identifier les questions FAQ les plus proches."
+        "Testez un **email bruité ou une question support (EN/FR)** pour observer le masquage RGPD "
+        "et comparer **en temps réel** les réponses suggérées par **LDA (`branche-DAVID`)** et **BERTopic + RAG (`branche-KENZO`)**."
     )
 
     with st.container(border=True):
-        col_ex, col_lg = st.columns([2, 1], vertical_alignment="bottom")
+        col_ex, col_lg = st.columns([2.2, 1], vertical_alignment="bottom")
         with col_ex:
             preset_choice = st.pills(
                 "Exemples rapides",
@@ -481,7 +540,7 @@ def render_tab_single(faq_df: pd.DataFrame, faq_threshold: float, top_k_faq: int
             user_text = st.text_area(
                 "Email ou question support à analyser",
                 key="single_text",
-                height=150,
+                height=135,
                 placeholder="Collez ici un email avec en-têtes, téléphone, IBAN, signature ou une question support...",
             )
             with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
@@ -490,7 +549,7 @@ def render_tab_single(faq_df: pd.DataFrame, faq_threshold: float, top_k_faq: int
                     value=True,
                 )
                 run_single = st.form_submit_button(
-                    "Analyser le texte",
+                    "Analyser & comparer (LDA + BERTopic)",
                     type="primary",
                     icon=":material/play_arrow:",
                 )
@@ -509,93 +568,125 @@ def render_tab_single(faq_df: pd.DataFrame, faq_threshold: float, top_k_faq: int
     clean_df, clean_metrics = prep.transform_dataframe(input_df)
     residual = audit_residual_pii(clean_df, text_columns=("question",))
     m_dict = clean_metrics.to_dict()
+    q_clean_for_match = str(clean_df.loc[0, "question"])
+    q_lda_tokens = str(clean_df.loc[0, "question_lda"])
 
-    col_rgpd, col_faq = st.columns(2, gap="medium")
+    # Bloc 1 : Audit RGPD + double prétraitement (branche-DAVID vs branche-KENZO)
+    with st.container(border=True):
+        st.subheader(":material/enhanced_encryption: Prétraitement & audit RGPD comparé")
+        c_rg_left, c_rg_right = st.columns([1.2, 1], gap="medium")
+        with c_rg_left:
+            if residual["total_residual_pii_hits"] == 0:
+                st.badge("0 fuite PII détectée (pipeline branche-DAVID)", icon=":material/check_circle:", color="green")
+            else:
+                st.badge(f"Fuite résiduelle : {residual['by_column']}", icon=":material/warning:", color="red")
 
-    with col_rgpd.container(border=True, height="stretch"):
-        st.subheader(":material/enhanced_encryption: Nettoyage & anonymisation")
-        if residual["total_residual_pii_hits"] == 0:
-            st.badge("0 fuite PII détectée", icon=":material/check_circle:", color="green")
-        else:
-            st.badge(f"Fuite résiduelle : {residual['by_column']}", icon=":material/warning:", color="red")
+            with st.container(horizontal=True):
+                st.metric(
+                    "Bruit retiré",
+                    f"{m_dict['headers_removed'] + m_dict['quoted_blocks_removed'] + m_dict['signatures_removed']}",
+                    delta=f"{m_dict['headers_removed']} entêtes · {m_dict['quoted_blocks_removed']} cit. · {m_dict['signatures_removed']} sig.",
+                    delta_color="off",
+                    delta_arrow="off",
+                    border=True,
+                )
+                st.metric("PII Regex", str(sum(m_dict["regex_counts"].values())), border=True)
+                st.metric("PII NER", str(sum(m_dict["ner_counts"].values())), border=True)
 
-        with st.container(horizontal=True):
-            st.metric(
-                "Bruit retiré",
-                f"{m_dict['headers_removed'] + m_dict['quoted_blocks_removed'] + m_dict['signatures_removed']}",
-                delta=f"{m_dict['headers_removed']} entêtes · {m_dict['quoted_blocks_removed']} cit. · {m_dict['signatures_removed']} sig.",
-                delta_color="off",
-                delta_arrow="off",
-                border=True,
+            st.text_area(
+                "Texte anonymisé conservé (`question`)",
+                value=q_clean_for_match,
+                height=95,
+                disabled=True,
             )
-            st.metric("PII Regex", str(sum(m_dict["regex_counts"].values())), border=True)
-            st.metric("PII NER", str(sum(m_dict["ner_counts"].values())), border=True)
+            render_pii_breakdown(m_dict)
 
-        st.text_area(
-            "Texte anonymisé conservé (`question`)",
-            value=str(clean_df.loc[0, "question"]),
-            height=130,
-            disabled=True,
-        )
-        st.markdown("**Tokens normalisés pour LDA (`question_lda`)**")
-        st.code(str(clean_df.loc[0, "question_lda"]) or "<vide après filtrage>", language=None)
-        render_pii_breakdown(m_dict)
+        with c_rg_right:
+            st.markdown("**Tokens lexicaux LDA (`question_lda`, `branche-DAVID`)**")
+            st.code(q_lda_tokens or "<vide après filtrage>", language=None)
+            bt_c_txt = bt_clean_text(user_text)
+            bt_e_txt = " ".join(bt_embed_text(q_clean_for_match).lower().split())
+            st.markdown("**Représentation naturelle (`embed_text`, `branche-KENZO` sur texte RGPD)**")
+            st.code(bt_e_txt or "<vide>", language=None)
+            with st.expander("Comparer avec le prétraitement `preprocessing_p2` seul"):
+                st.caption(f"`clean_instruction` (Regex seule) : `{bt_c_txt}`")
+                st.caption(
+                    f"Backend NER actif : `{clean_metrics.ner_backend}` · Stopwords : `{lang_code.upper()}`."
+                )
 
-        st.caption(
-            f"Backend NER actif : `{clean_metrics.ner_backend}` · Stopwords : `{lang_code.upper()}`. "
-            + (
-                "Mode local sans `spaCy` : les noms après salutations (`Mr.`, `Bonjour...`) sont masqués ; "
-                "l'environnement Colab active en plus `spaCy` pour les entités isolées."
-                if clean_metrics.ner_backend == "regex_salutation_fallback"
-                else ""
-            )
-        )
+    # Bloc 2 : Réponses FAQ côte à côte en direct (LDA vs BERTopic + RAG)
+    col_lda, col_bt = st.columns(2, gap="medium")
 
-    with col_faq.container(border=True, height="stretch"):
-        st.subheader(":material/quiz: Correspondance FAQ réelle")
-        q_clean_for_match = str(clean_df.loc[0, "question"])
-        top_matches = match_user_query_to_faq(q_clean_for_match, faq_df, language=lang_code, top_k=top_k_faq)
+    with col_lda.container(border=True, height="stretch"):
+        st.subheader(":material/bar_chart: Réponse LDA (`branche-DAVID` · extractif)")
+        lda_ref_df = comp_arts.get("lda_ref_df", pd.DataFrame())
+        lda_source = lda_ref_df if not lda_ref_df.empty else faq_df
+        top_matches = match_user_query_to_faq(q_clean_for_match, lda_source, language=lang_code, top_k=top_k_faq)
 
         if top_matches.empty:
             st.warning("Impossible de charger les 32 FAQ depuis le Notebook 02.")
-            return
-
-        best_score = float(top_matches.loc[0, "similarite_cosinus"])
-        if best_score >= faq_threshold:
-            st.success(
-                f"Requête couverte par la FAQ (similarité {best_score:.4f} >= {faq_threshold:.2f}).",
-                icon=":material/check_circle:",
-            )
-        elif best_score >= 0.15:
-            st.warning(
-                f"Correspondance partielle ({best_score:.4f} < {faq_threshold:.2f}) — reformulation ou synonymes.",
-                icon=":material/help:",
-            )
         else:
-            st.error(
-                f"Hors périmètre FAQ ({best_score:.4f} < 0.15) : ticket à escalader vers un conseiller.",
-                icon=":material/support_agent:",
-            )
+            st.badge("Moteur actif : TF-IDF cosinus sur 32 FAQ extractives", icon=":material/memory:", color="blue")
+            best_score = float(top_matches.loc[0, "similarite_cosinus"])
+            if best_score >= faq_threshold:
+                st.success(
+                    f"Intention : `{top_matches.loc[0].get('dominant_intent', '-')}` · Cluster {int(top_matches.loc[0, 'cluster_id'])} "
+                    f"(similarité {best_score:.4f} >= {faq_threshold:.2f}).",
+                    icon=":material/check_circle:",
+                )
+            elif best_score >= 0.15:
+                st.warning(
+                    f"Correspondance partielle ({best_score:.4f} < {faq_threshold:.2f}) — reformulation ou synonymes.",
+                    icon=":material/help:",
+                )
+            else:
+                st.error(
+                    f"Hors périmètre FAQ ({best_score:.4f} < 0.15) : ticket à escalader vers un conseiller.",
+                    icon=":material/support_agent:",
+                )
 
+            if lang_code == "fr":
+                st.caption(
+                    "Les FAQ Bitext sont en anglais ; pour entraîner un modèle directement en français, utilisez l'onglet « Labo FR / CSV »."
+                )
+
+            for rank, (_, row) in enumerate(top_matches.iterrows(), start=1):
+                score = float(row["similarite_cosinus"])
+                with st.container(border=True):
+                    st.markdown(
+                        f"**Top {rank} · {row['faq_id']}** · :blue-badge[Cluster {int(row['cluster_id'])}] "
+                        f":gray-badge[{row.get('dominant_intent', '-')}]"
+                    )
+                    st.markdown(f"**Question FAQ :** {row['representative_question']}")
+                    st.progress(
+                        float(min(max(score, 0.0), 1.0)),
+                        text=f"Similarité cosinus TF-IDF : {score:.4f}",
+                    )
+                    hist_resp = str(row.get("historical_response", "")).strip()
+                    if hist_resp:
+                        if rank == 1:
+                            st.markdown("**Réponse historique Bitext associée :**")
+                            st.write(hist_resp)
+                        else:
+                            with st.expander("Voir la réponse historique Bitext"):
+                                st.write(hist_resp)
+                    if pd.notna(row.get("top_keywords")):
+                        st.caption(f"Mots-clés LDA : `{row['top_keywords']}`")
+
+    with col_bt.container(border=True, height="stretch"):
+        st.subheader(":material/hub: Réponse BERTopic + RAG (`branche-KENZO`)")
         if lang_code == "fr":
             st.caption(
-                "Note : le modèle du Notebook 02 est entraîné sur Bitext (anglais). Pour entraîner LDA directement en français, utilisez l'onglet « Pipeline FR / CSV »."
+                "Note : les 39 fiches BERTopic + RAG sont formulées en anglais (corpus Bitext). "
+                "L'appariement optimal sur reformulations anglaises repose sur `all-mpnet-base-v2`."
             )
-
-        for _, row in top_matches.iterrows():
-            score = float(row["similarite_cosinus"])
-            with st.container(border=True):
-                st.markdown(
-                    f"**{row['faq_id']}** · :blue-badge[Cluster {row['cluster_id']}] "
-                    f":gray-badge[{row.get('dominant_category', '-')}]"
-                )
-                st.write(row["representative_question"])
-                st.progress(
-                    float(min(max(score, 0.0), 1.0)),
-                    text=f"Similarité cosinus TF-IDF : {score:.4f}",
-                )
-                if pd.notna(row.get("top_keywords")):
-                    st.caption(f"Mots-clés du thème : `{row['top_keywords']}`")
+        render_bertopic_single_match_panel(
+            q_clean_for_match,
+            bt_arts.get("faq_df", pd.DataFrame()),
+            bt_threshold,
+            top_k_faq,
+            has_gemini_key,
+        )
 
 
 def render_tab_corpus() -> None:
@@ -897,17 +988,19 @@ def render_tab_results(artifacts: dict) -> None:
                 )
 
     elif subview == "Explorateur FAQ & thèmes":
-        if not faq_df.empty:
+        lda_ref_df = load_comparison_artifacts().get("lda_ref_df", pd.DataFrame())
+        faq_source = lda_ref_df if not lda_ref_df.empty else faq_df
+        if not faq_source.empty:
             with st.container(border=True):
                 st.subheader(":material/quiz: Les 32 questions FAQ représentatives")
                 c_search, c_cat = st.columns([2, 1])
                 with c_search:
                     search_q = st.text_input("Filtrer par mot-clé", placeholder="Ex : refund, invoice, delivery...")
                 with c_cat:
-                    cats = ["Toutes"] + sorted(faq_df["dominant_category"].dropna().astype(str).unique().tolist())
+                    cats = ["Toutes"] + sorted(faq_source["dominant_category"].dropna().astype(str).unique().tolist())
                     sel_cat = st.selectbox("Catégorie", cats)
 
-                filtered_faq = faq_df.copy()
+                filtered_faq = faq_source.copy()
                 if sel_cat != "Toutes":
                     filtered_faq = filtered_faq[filtered_faq["dominant_category"] == sel_cat]
                 if search_q.strip():
@@ -917,7 +1010,7 @@ def render_tab_results(artifacts: dict) -> None:
                     )
                     filtered_faq = filtered_faq[mask]
 
-                st.caption(f"{len(filtered_faq)} / {len(faq_df)} questions affichées")
+                st.caption(f"{len(filtered_faq)} / {len(faq_source)} questions affichées")
                 st.dataframe(
                     filtered_faq,
                     hide_index=True,
@@ -930,8 +1023,22 @@ def render_tab_results(artifacts: dict) -> None:
                         "dominant_category": st.column_config.TextColumn("Catégorie"),
                         "dominant_intent": st.column_config.TextColumn("Intention"),
                         "top_keywords": st.column_config.TextColumn("Mots-clés"),
+                        "historical_response": st.column_config.TextColumn("Réponse historique Bitext", width="large"),
                     },
                 )
+                if not filtered_faq.empty and "historical_response" in filtered_faq.columns:
+                    sel_lda_id = st.selectbox(
+                        "Inspecter une fiche LDA complète",
+                        filtered_faq["faq_id"].tolist(),
+                        format_func=lambda x: f"{x} — {filtered_faq.loc[filtered_faq['faq_id'] == x, 'representative_question'].iloc[0][:68]}",
+                        key="lda_detail_sel",
+                    )
+                    r_lda = filtered_faq[filtered_faq["faq_id"] == sel_lda_id].iloc[0]
+                    with st.container(border=True):
+                        st.markdown(f"**{r_lda['faq_id']}** · Cluster `{int(r_lda['cluster_id'])}` · :blue-badge[{r_lda.get('dominant_intent', '-')}]")
+                        st.markdown(f"**Question :** {r_lda['representative_question']}")
+                        st.markdown("**Réponse historique Bitext associée :**")
+                        st.write(r_lda["historical_response"])
 
         if not topics_df.empty:
             with st.container(border=True):
@@ -1095,12 +1202,13 @@ def build_coverage_comparison_chart(
     )
 
 
-def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
-    """Onglet 4 : Comparaison quantitative et qualitative LDA vs BERTopic + RAG."""
+def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame, bt_arts: dict) -> None:
+    """Onglet 4 : Comparaison quantitative, humaine et qualitative LDA vs BERTopic + RAG."""
     comp_arts = load_comparison_artifacts()
     summary_df = comp_arts["summary_df"]
     cov_p2_df = comp_arts["cov_p2_df"]
     faq_p2_df = comp_arts["faq_p2_df"]
+    human_sum_df = bt_arts.get("human_summary_df", pd.DataFrame())
 
     if summary_df.empty and faq_p2_df.empty:
         st.info(
@@ -1117,13 +1225,23 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
     ext = lda_metrics.get("external_metrics", {})
     nmi_lda = ext.get("nmi", 0.7018)
     ari_lda = ext.get("ari", 0.4871)
-    mean_fid = float(faq_p2_df["fidélité_max_cos"].mean()) if "fidélité_max_cos" in faq_p2_df.columns else 0.894
+
+    hum_metric_val = "En attente"
+    hum_metric_delta = "Compléter l'onglet 5"
+    if not human_sum_df.empty and "Moyenne globale (/5)" in human_sum_df.columns:
+        lda_r = human_sum_df[human_sum_df["Méthode"].str.contains("LDA", na=False)]
+        bt_r = human_sum_df[human_sum_df["Méthode"].str.contains("BERTopic", na=False)]
+        if not lda_r.empty and not bt_r.empty:
+            bt_g = float(bt_r["Moyenne globale (/5)"].iloc[0])
+            lda_g = float(lda_r["Moyenne globale (/5)"].iloc[0])
+            hum_metric_val = f"{bt_g:.2f} vs {lda_g:.2f} / 5"
+            hum_metric_delta = f"n={int(human_sum_df['Fiches notées'].sum())} fiches · 0 % halluc."
 
     k_cols = st.columns(4, gap="small")
     k_cols[0].metric("NMI (BERTopic vs LDA)", "0.889", delta=f"LDA : {nmi_lda:.4f} (+{0.889 - nmi_lda:.3f})", delta_color="off", delta_arrow="off", border=True)
     k_cols[1].metric("ARI (BERTopic vs LDA)", "0.723", delta=f"LDA : {ari_lda:.4f} (+{0.723 - ari_lda:.3f})", delta_color="off", delta_arrow="off", border=True)
     k_cols[2].metric("Intents couverts (/27)", "26 / 27", delta="LDA : 22 / 27 (4 absorbés)", delta_color="off", delta_arrow="off", border=True)
-    k_cols[3].metric("Fidélité RAG Gemini", f"{mean_fid:.3f}", delta=f"{len(faq_p2_df)}/39 validées · 0 repli", delta_color="off", delta_arrow="off", border=True)
+    k_cols[3].metric("Note humaine en aveugle", hum_metric_val, delta=hum_metric_delta, delta_color="off", delta_arrow="off", border=True)
 
     c_left, c_right = st.columns(2, gap="medium")
     with c_left.container(border=True, height="stretch"):
@@ -1135,6 +1253,34 @@ def render_tab_comparison(lda_metrics: dict, lda_faq_df: pd.DataFrame) -> None:
         st.subheader(":material/stacked_line_chart: Couverture sur jeu de test")
         st.altair_chart(build_coverage_comparison_chart(cov_p2_df, comp_arts.get("lex_cov_df")), width="stretch")
         st.caption("En TF-IDF lexical, LDA (24,6 %) et BERTopic (23,9 %) sont équivalents ; all-mpnet-base-v2 élève la couverture à 99,7 %.")
+
+    if not human_sum_df.empty:
+        with st.container(border=True):
+            st.subheader(":material/reviews: Évaluation humaine en aveugle (32 fiches)")
+            ch1, ch2 = st.columns([1.15, 1], gap="medium")
+            with ch1:
+                hum_chart = build_human_eval_summary_chart(human_sum_df, get_chart_palette())
+                if hum_chart is not None:
+                    st.altair_chart(hum_chart, width="stretch")
+            with ch2:
+                st.dataframe(
+                    human_sum_df,
+                    hide_index=True,
+                    width="stretch",
+                    column_config={
+                        "Fiches notées": st.column_config.NumberColumn("n", format="%d"),
+                        "Pertinence (/5)": st.column_config.NumberColumn("Pert.", format="%.2f"),
+                        "Fidélité sources (/5)": st.column_config.NumberColumn("Fid.", format="%.2f"),
+                        "Clarté (/5)": st.column_config.NumberColumn("Clarté", format="%.2f"),
+                        "Complétude (/5)": st.column_config.NumberColumn("Compl.", format="%.2f"),
+                        "Moyenne globale (/5)": st.column_config.NumberColumn("Moy.", format="%.2f"),
+                        "Hallucinations (%)": st.column_config.NumberColumn("Halluc.", format="%.1f%%"),
+                    },
+                )
+                st.caption(
+                    "BERTopic + RAG domine en Pertinence (`4.81` vs `4.56`), Clarté (`4.00` vs `3.88`) et Complétude (`4.06` vs `3.81`). "
+                    "LDA reste légèrement devant en Fidélité (`4.69` vs `4.62`) grâce au masquage RGPD `[ORDER_ID]` / `[PHONE]`."
+                )
 
     if not summary_df.empty:
         with st.container(border=True):
@@ -1531,57 +1677,81 @@ def render_tab_human_eval() -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="RGPD, LDA & BERTopic · Banc comparatif",
-        page_icon=":material/shield_lock:",
+        page_title="Plateforme FAQ NLP · LDA & BERTopic + RAG",
+        page_icon=":material/hub:",
         layout="wide",
-        initial_sidebar_state="expanded",
+        initial_sidebar_state="auto",
     )
+    load_api_env(PROJECT_ROOT / ".env")
+    has_gemini_key = bool(os.environ.get("GEMINI_API_KEY"))
 
     artifacts = load_real_lot_a_artifacts()
+    comp_arts = load_comparison_artifacts()
+    bt_arts = load_bertopic_artifacts()
     metrics = artifacts.get("metrics", {})
     faq_df = artifacts.get("faq_df", pd.DataFrame())
     faq_count = len(faq_df) if not faq_df.empty else 32
+    bt_faq_count = len(bt_arts.get("faq_df", pd.DataFrame())) or 39
 
-    faq_threshold, top_k_faq = render_sidebar(metrics, faq_count)
-
-    st.title(":material/shield_lock: Anonymisation RGPD, LDA & comparatif BERTopic")
-    st.caption(
-        "Interface locale unifiée · Modules `src/` vérifiés · Audit RGPD, clustering LDA, comparaison BERTopic + RAG & notation humaine."
+    faq_threshold, bt_threshold, top_k_faq = render_sidebar(
+        metrics,
+        faq_count,
+        bt_faq_count,
+        has_gemini_key,
     )
 
-    render_kpi_strip(metrics, faq_count)
+    st.title(":material/hub: Plateforme FAQ NLP — Approche Classique (LDA) & Moderne (BERTopic + RAG)")
+    st.caption(
+        "Projet Master 2 DSC 5 (`main`, `SEED = 42`) · Audit RGPD, test en direct multi-moteurs, "
+        "résultats LDA & BERTopic complets, comparaison unifiée et évaluation humaine."
+    )
+
+    render_kpi_strip(metrics, faq_count, bt_arts)
     st.space("small")
 
-    tab_single, tab_corpus, tab_results, tab_comp, tab_human = st.tabs(
+    tab_single, tab_lda, tab_bt, tab_comp, tab_human, tab_corpus = st.tabs(
         [
-            ":material/mark_email_read: Audit RGPD",
-            ":material/model_training: Pipeline FR/CSV",
+            ":material/quiz: Test en direct",
             ":material/bar_chart: Résultats LDA",
-            ":material/compare: LDA vs BERTopic",
+            ":material/hub: Résultats BERTopic",
+            ":material/compare: Comparaison",
             ":material/rate_review: Notation humaine",
+            ":material/model_training: Labo FR/CSV",
         ],
         on_change="rerun",
     )
 
     if tab_single.open:
         with tab_single:
-            render_tab_single(faq_df, faq_threshold, top_k_faq)
+            render_tab_single(
+                faq_df,
+                faq_threshold,
+                bt_threshold,
+                top_k_faq,
+                comp_arts,
+                bt_arts,
+                has_gemini_key,
+            )
 
-    if tab_corpus.open:
-        with tab_corpus:
-            render_tab_corpus()
-
-    if tab_results.open:
-        with tab_results:
+    if tab_lda.open:
+        with tab_lda:
             render_tab_results(artifacts)
+
+    if tab_bt.open:
+        with tab_bt:
+            render_tab_bertopic(bt_arts, get_chart_palette())
 
     if tab_comp.open:
         with tab_comp:
-            render_tab_comparison(metrics, faq_df)
+            render_tab_comparison(metrics, faq_df, bt_arts)
 
     if tab_human.open:
         with tab_human:
             render_tab_human_eval()
+
+    if tab_corpus.open:
+        with tab_corpus:
+            render_tab_corpus()
 
 
 if __name__ == "__main__":
